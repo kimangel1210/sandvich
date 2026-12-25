@@ -818,7 +818,10 @@ fn plan(r: &Reader, tweaks: &Tweaks, hide_crosshairs: bool, scene: &Scene) -> Re
         }
     }
     if hide_crosshairs {
-        p.over.entry(LAYOUT).or_default();
+        // 허드에 같은 파일이 있으면 크로스헤어 모드의 것이 가려지므로 허드 것에도 끼운다.
+        if r.hud_file(crosshair::TEXTURES).is_some() {
+            p.over.entry(crosshair::TEXTURES).or_default().block_mut("TextureData");
+        }
         for (name, b) in l.layout.blocks() {
             let n = name.to_lowercase();
             let class = b.text("ControlName").unwrap_or("").to_lowercase();
@@ -901,10 +904,9 @@ pub fn sync(tf2: &Tf2, hide_crosshairs: bool) -> Result<Vec<String>> {
         let original = r.read(file);
         let name = r.kv(file).map(|f| f.name).filter(|n| !n.is_empty()).unwrap_or_else(|| (*file).into());
         let mut text = String::from("// SANDVICH가 만든 파일입니다. 원본은 아래 파일에 그대로 있습니다.\r\n");
-        if hide_crosshairs && *file == LAYOUT {
-            // 게임 중에 바꾸는 크로스헤어. 먼저 나온 값이 이기므로 게임이 쓰는 파일이 앞이다.
+        if *file == crosshair::TEXTURES {
             // 이 파일은 tf/custom/<허드>/scripts에 있다.
-            text.push_str(&format!("#base \"../../../cfg/{}\"\r\n#base \"sandvich_crosshair.res\"\r\n", crosshair::HUD_FILE));
+            text.push_str(&format!("#base \"../../../cfg/{}\"\r\n", crosshair::LIVE_FILE));
         }
         if original.is_some() {
             text.push_str(&format!("#base \"{}\"\r\n", with_suffix(file.rsplit('/').next().unwrap())));
@@ -913,10 +915,6 @@ pub fn sync(tf2: &Tf2, hide_crosshairs: bool) -> Result<Vec<String>> {
         over.write(1, &mut text);
         text.push_str("}\r\n");
         writes.push((file.to_string(), text.into_bytes(), original));
-    }
-    if hide_crosshairs {
-        let text = format!("x\r\n{{\r\n\t{}\r\n\t{{\r\n\t\tControlName ImagePanel\r\n\t\tfieldName {}\r\n\t\tvisible 0\r\n\t\tenabled 1\r\n\t\tzpos 5\r\n\t\txpos cs-0.5\r\n\t\typos cs-0.5\r\n\t\twide 32\r\n\t\ttall 32\r\n\t\tscaleImage 0\r\n\t}}\r\n}}\r\n", crosshair::PANEL, crosshair::PANEL);
-        writes.push(("scripts/sandvich_crosshair.res".into(), text.into_bytes(), None));
     }
     if !p.animations.is_empty() {
         if let Some((original, m)) = r.read(MANIFEST).zip(r.kv(MANIFEST)) {

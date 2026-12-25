@@ -65,19 +65,6 @@ pub fn detect_in(steam: &Path) -> Option<PathBuf> {
     libraries.iter().find_map(|l| game_in(l))
 }
 
-/// 게임의 세로 해상도
-pub fn game_height() -> u32 {
-    #[cfg(windows)]
-    {
-        use winreg::{enums::HKEY_CURRENT_USER, RegKey};
-        let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Source\\tf\\Settings");
-        if let Ok(h) = key.and_then(|k| k.get_value::<u32, _>("ScreenHeight")) {
-            return h;
-        }
-    }
-    1080
-}
-
 pub struct RealGame {
     root: PathBuf,
 }

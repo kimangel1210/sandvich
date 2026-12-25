@@ -1,4 +1,4 @@
-use sandvich_core::{assets::*, crosshair, custom::*, edit::*};
+use sandvich_core::{assets::*, crosshair, custom::*, edit::*, kv};
 use std::{collections::BTreeMap, fs, path::Path};
 
 fn put(root: &Path, files: &[(&str, &str)]) {
@@ -19,6 +19,7 @@ fn game() -> (tempfile::TempDir, Tf2) {
         ("tf/custom/h/resource/ui/hudammoweapons.res", "\"R\"{ AmmoInClip { ControlName CExLabel visible 0 labelText %Ammo% font F xpos 0 ypos 0 wide 60 tall 40 } }"),
         ("tf/custom/h/resource/clientscheme.res", "Scheme{ Colors{ White \"255 255 255 255\" Red \"200 0 0 255\" } Fonts{ F{ 1{ name Foo tall 40 } } } }"),
         ("tf/custom/h/scripts/hudanimations_manifest.txt", "m{ file scripts/a.txt }"),
+        ("tf/custom/h/scripts/mod_textures.txt", "m{ TextureData{ a{ file b } } }"),
         ("tf/custom/h/scripts/a.txt", "event HudHealthDyingPulse\n{\n Animate PlayerStatusHealthValue FgColor \"Red\" Linear 0.0 0.1\n RunEvent X 0.1\n}\nevent Other { Animate PlayerStatusHealthValue FgColor Red Linear 0 1 }"),
     ]);
     let t = Tf2::open(d.path()).unwrap();
@@ -53,12 +54,9 @@ fn 덧씌우고_다시_바꾸고_완전히_되돌린다() {
     assert!(health.contains("\"xpos\"\t\"c-220\"") && health.contains("#base \"hudplayerhealth_sandvich_original.res\""), "{health}");
     let layout = read(d.path(), "scripts/HudLayout.res");
     assert!(layout.contains("9999") && layout.contains("MyCrosshair") && !layout.contains("\"Dot\""));
-    // 게임이 쓰는 파일이 먼저, 기본값(안 보임)이 다음, 원본이 마지막
-    let bases: Vec<&str> = layout.lines().filter(|l| l.starts_with("#base")).collect();
-    assert_eq!(bases, ["#base \"../../../cfg/sandvich_hud.txt\"", "#base \"sandvich_crosshair.res\"", "#base \"hudlayout_sandvich_original.res\""]);
-    assert_eq!(fs::canonicalize(hud.join("scripts/../../../cfg")).ok(), None);
-    fs::create_dir_all(d.path().join("tf/cfg")).unwrap();
-    assert_eq!(fs::canonicalize(hud.join("scripts/../../../cfg")).unwrap(), fs::canonicalize(d.path().join("tf/cfg")).unwrap());
+    // 허드에 mod_textures가 있으면 거기에도 끼운다
+    let tex = read(d.path(), "scripts/mod_textures.txt");
+    assert!(tex.contains("#base \"../../../cfg/sandvich_crosshair.txt\"\r\n#base \"mod_textures_sandvich_original.txt\""), "{tex}");
     let scheme = read(d.path(), "resource/clientscheme.res");
     assert!(scheme.contains("Bebas Neue") && scheme.contains("\"tall\"\t\"80\""), "{scheme}");
     assert!(hud.join("resource/sandvich/BebasNeue.ttf").is_file());
@@ -112,6 +110,7 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     let art = encode_vtf(&Image { w: 64, h: 64, rgba: red.clone() });
     fs::write(d.path().join("tf/tf2_misc_dir.vpk"), vpk(&[
         ("txt", "scripts", "tf_weapon_shotgun_pyro", weapon), ("txt", "scripts", "tf_weapon_knife", weapon),
+        ("txt", "scripts", "mod_textures", b"m { TextureData { crosshair_default { file old } other { file keep } } }"),
         ("vtf", "materials/vgui/crosshairs", "crosshair5", &art),
     ])).unwrap();
     put(d.path(), &[("tf/cfg/scout.cfg", "bind x y; cl_crosshair_file \"crosshair5\" // c\ncl_crosshair_red 100\n")]);
@@ -123,15 +122,30 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     crosshair::sync(&t).unwrap();
     let pack = d.path().join("tf/custom").join(crosshair::PACK);
     let script = |w: &str| fs::read_to_string(pack.join(format!("scripts/{w}.txt"))).unwrap();
-    assert!(script("tf_weapon_shotgun_pyro").contains("sandvich/sandvich_a_") && script("tf_weapon_knife").contains("sandvich/sandvich_b_"));
+    assert!(!script("tf_weapon_shotgun_pyro").to_lowercase().contains("crosshair") && script("tf_weapon_shotgun_pyro").contains("\"weapon\"") && script("tf_weapon_knife").contains("sandvich/sandvich_b_"));
     assert!(script("tf_weapon_knife").contains("\"damage\"\t\"90\"") && !script("tf_weapon_knife").contains("sprites/crosshairs"));
-    assert!(script("tf_weapon_knife").contains("\"width\"\t\"128\"") && script("tf_weapon_shotgun_pyro").contains("\"width\"\t\"64\""));
+    assert!(script("tf_weapon_knife").contains("\"width\"\t\"128\""));
     let cfg = |n: &str| fs::read_to_string(pack.join(format!("cfg/{n}.cfg"))).unwrap();
     let main = cfg("sandvich_crosshair");
     assert!(main.contains("bind F8 \"exec sandvich_live\"") && main.contains("bind F9 \"sandvich_next\"") && main.contains("unbind F7") && !main.contains("F5"), "{main}");
     assert!(main.contains("cl_crosshair_scale 32"));
-    let hud = || fs::read_to_string(d.path().join("tf/cfg/sandvich_hud.txt")).unwrap();
-    assert_eq!(hud(), "");
+    let live = || fs::read_to_string(d.path().join("tf/cfg/sandvich_crosshair.txt")).unwrap();
+    assert!(live().contains("sandvich_a_") && live().contains("width 64"));
+    // 게임처럼 #base를 따라 읽으면 우리 그림이 이기고 나머지는 원본 그대로다
+    let game_reads = || {
+        let read = |p: &str| fs::read(if p.starts_with("cfg/") { d.path().join("tf").join(p) } else { pack.join(p) }).ok();
+        let top = kv::decode(&read("scripts/mod_textures.txt").unwrap());
+        let mut out = kv::Block::default();
+        for b in kv::parse(&top).1 {
+            assert!(fs::canonicalize(pack.join("scripts").join(&b)).is_ok(), "{b}");
+            let f = kv::load(&read, &if b.contains("cfg/") { format!("cfg/{}", b.rsplit('/').next().unwrap()) } else { format!("scripts/{b}") }).unwrap();
+            for (k, v) in f.root.block("TextureData").unwrap().blocks() {
+                if out.block(k).is_none() { *out.block_mut(k) = v.clone(); }
+            }
+        }
+        (out.block("crosshair_default").unwrap().text("file").unwrap().to_string(), out.block("other").unwrap().text("file").unwrap().to_string())
+    };
+    assert!(game_reads().0.contains("sandvich_a_") && game_reads().1 == "keep");
     assert!(cfg("sandvich_live").contains("sandvich_x0"));
     assert_eq!(crosshair::taken(&t).keys().collect::<Vec<_>>(), ["F5"]);
     let arts = || -> Vec<std::path::PathBuf> { fs::read_dir(pack.join("materials/vgui/crosshairs")).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().unwrap() == "vtf").collect() };
@@ -147,16 +161,16 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     assert!(old.iter().all(|p| p.exists()) && arts().len() == 4, "{:?}", arts());
     let list = cfg("sandvich_list");
     // 이름이 가리키는 곳에 실제로 그림이 있어야 한다
-    for w in list.split_whitespace().filter(|w| w.starts_with("replay/")) {
-        let p = pack.join("materials/vgui").join(w);
+    for w in list.split_whitespace().filter(|w| w.starts_with("vgui/")) {
+        let p = pack.join("materials").join(w);
         assert!(p.with_extension("vmt").is_file() && p.with_extension("vtf").is_file(), "{}", p.display());
     }
     let new = arts().into_iter().filter(|p| !old.contains(p)).map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()).find(|n| n.starts_with("sandvich_a_")).unwrap();
-    // 1080에서 32칸 그림: 칸은 15(=33픽셀), 그림 가운데가 화면 가운데
-    let want = format!("x{{SandvichCrosshair{{visible 1 image replay/thumbnails/sandvich/{new} wide 15 tall 15 xpos cs-0.4848 ypos cs-0.4848}}}}");
-    assert!(list.contains(&format!("alias sandvich_x0 \"sandvich_open; echo {want}; sandvich_show; alias sandvich_next sandvich_x1\"")), "{list}");
-    assert_eq!(hud(), want);
-    assert!(list.contains("alias sandvich_next sandvich_weapon\"") && cfg("sandvich_live").contains("sandvich_x0"));
+    let want = format!("x{{TextureData{{crosshair_default{{file vgui/replay/thumbnails/sandvich/{new} x 0 y 0 width 32 height 32}}}}}}");
+    assert!(list.contains(&format!("alias sandvich_x0 \"sandvich_open; echo {want}; exec sandvich_done; alias sandvich_next sandvich_x1\"")), "{list}");
+    assert!(list.contains("alias sandvich_next sandvich_x0\"") && list.ends_with("alias sandvich_next sandvich_x1\r\n"));
+    assert_eq!(live(), want);
+    assert!(game_reads().0.ends_with(&new) && cfg("sandvich_live").contains("sandvich_x0"));
     s.keys.next = "F8".into();
     assert!(crosshair::save(&t, &s).is_err());
     s.keys.next = "a; quit".into();
@@ -167,7 +181,7 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     s.enabled = false;
     crosshair::save(&t, &s).unwrap();
     crosshair::sync(&t).unwrap();
-    assert!(!pack.exists() && !d.path().join("tf/cfg/sandvich_hud.txt").exists() && t.data().join(crosshair::RESTORE).exists());
+    assert!(!pack.exists() && !d.path().join("tf/cfg/sandvich_crosshair.txt").exists());
     s.list[0].id = "../x".into();
     assert!(crosshair::save(&t, &s).is_err());
 }
