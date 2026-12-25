@@ -69,12 +69,16 @@
       <div><b id="perm-label">Team Fortress 2 폴더 관리 허용</b><p class="dim">허드를 적용하고 tf/custom의 항목을 켜고 끄고 지울 수 있게 합니다. 꺼져 있으면 구경과 게임 실행만 됩니다.</p></div>
       <button id="perm" class="switch" role="switch" aria-labelledby="perm-label"></button>
     </div>
+    <div class="row">
+      <div><b>업데이트</b><p id="update-info" class="dim">앱을 켤 때마다 새 버전이 있는지 확인합니다.</p></div>
+      <button id="update-check" class="quiet">지금 확인</button>
+    </div>
     <p class="dim small">허드 정보와 파일은 tf2huds.dev에서 가져옵니다. SANDVICH는 Valve나 tf2huds.dev가 만든 앱이 아닙니다.</p>
   </section>
 </main>
 
 <footer>
-  <div class="ver"><b id="version"></b><span id="active" class="dim"></span></div>
+  <div class="ver"><button id="update" hidden></button><b id="version"></b><span id="active" class="dim"></span></div>
   <div class="status" role="status"><b id="status"></b><span id="substatus" class="dim"></span><div id="bar" hidden><i></i></div></div>
   <div class="play">
     <button id="download"><span>다운로드</span></button>

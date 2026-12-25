@@ -278,14 +278,14 @@ function renderFooter() {
   const bar = $("#bar");
   bar.hidden = !p;
   if (p) {
-    a = { prepare: "준비하는 중…", download: "허드 받는 중…", extract: "압축 푸는 중…", close_game: "TF2 끄는 중…", apply: "적용하는 중…", store: "보관하는 중…", launch: "TF2 실행하는 중…" }[p.step];
+    a = { prepare: "준비하는 중…", download: S.updating ? "업데이트 받는 중…" : "허드 받는 중…", extract: "압축 푸는 중…", close_game: "TF2 끄는 중…", apply: "적용하는 중…", store: "보관하는 중…", launch: "TF2 실행하는 중…" }[p.step];
     if (p.step === "download") b = `${size(p.done)} / ${size(p.total)}`;
     bar.className = p.step === "download" ? "" : "wait";
     bar.firstChild.style.width = p.step === "download" ? `${Math.min(100, (p.done / p.total) * 100)}%` : "";
   }
   $("#status").textContent = a;
   $("#substatus").textContent = b;
-  $("#play").disabled = $("#more").disabled = S.busy;
+  $("#play").disabled = $("#more").disabled = $("#update").disabled = S.busy;
   const dl = $("#download"), update = hasUpdate(S.selected);
   dl.disabled = S.busy || !h || (!!mine && !update);
   dl.firstChild.textContent = update ? "새 버전 다운로드" : mine ? "받아둠" : "다운로드";
@@ -340,6 +340,31 @@ $("#menu").onclick = (e) => {
 window.__TAURI__.event.listen("progress", ({ payload }) => { if (S.busy) { if (payload.step === "warning") S.warnings.push(payload.message); else S.progress = payload;
     renderFooter(); } });
 
+/* ---------- 앱 업데이트 ---------- */
+async function checkApp(manual) {
+  const info = $("#update-info");
+  try {
+    S.update = await invoke("update_check");
+    info.textContent = S.update ? `새 버전 v${S.update.version}이 있습니다.` : "최신 버전입니다.";
+  } catch (e) {
+    // 켤 때 확인하지 못한 것은 방해하지 않고 설정에서만 보여준다.
+    if (manual) info.textContent = e.message;
+  }
+  $("#update").hidden = !S.update;
+  $("#update-check").textContent = S.update ? "업데이트" : "지금 확인";
+  if (S.update) $("#update").textContent = "업데이트 있음";
+}
+async function installApp() {
+  if (S.busy || !S.update) return;
+  const unsaved = Editor.scene && Editor.dirty() ? "\n\n편집 탭에 저장하지 않은 수정이 있습니다. 업데이트하면 사라집니다." : "";
+  if (!(await ask({ title: `v${S.update.version}으로 업데이트할까요?`, text: `새 버전을 받고 SANDVICH를 다시 켭니다. 허드와 설정은 그대로 남습니다.${unsaved}`, ok: "업데이트", cancel: "나중에" }))) return;
+  S.busy = true; S.updating = true; S.progress = { step: "prepare" }; render();
+  await run(() => invoke("update_install"));
+  S.busy = false; S.updating = false; S.progress = null; render();
+}
+$("#update").onclick = installApp;
+$("#update-check").onclick = () => (S.update ? installApp() : checkApp(true));
+
 /* ---------- 창 ---------- */
 const win = window.__TAURI__.window.getCurrentWindow();
 const syncMaximized = async () => document.body.classList.toggle("maximized", await win.isMaximized());
@@ -363,6 +388,7 @@ document.addEventListener("keydown", (e) => {
 }, true);
 
 (async () => {
+  checkApp(false);
   await loadSettings();
   await loadItems();
   S.selected = activeHud()?.marker?.hud_id ?? null;

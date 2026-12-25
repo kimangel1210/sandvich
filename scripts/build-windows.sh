@@ -26,4 +26,8 @@ if x86_64-w64-mingw32-objdump -p dist/SANDVICH/SANDVICH.exe | grep -qi 'DLL Name
   echo "WebView2Loader.dll이 아직 필요합니다" >&2; exit 1
 fi
 (cd dist && zip -qr SANDVICH.zip SANDVICH)
-ls -la dist/SANDVICH dist/SANDVICH.zip
+# 앱이 업데이트를 확인할 때 읽는 파일
+cp dist/SANDVICH/SANDVICH.exe dist/SANDVICH.exe
+VERSION=$(python3 -c 'import json; print(json.load(open("app/tauri.conf.json"))["version"])')
+printf '{"version":"%s","sha256":"%s"}\n' "$VERSION" "$(sha256sum dist/SANDVICH.exe | cut -d" " -f1)" > dist/latest.json
+ls -la dist

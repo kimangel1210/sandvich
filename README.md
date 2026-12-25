@@ -43,4 +43,10 @@ cargo run -p sandvich-core --example try_edit -- 허드.zip
 scripts/build-windows.sh
 ```
 
+### 새 버전 내기
+
+`app/Cargo.toml`과 `app/tauri.conf.json`의 버전을 같이 올려 `main`에 푸시합니다. GitHub Actions가 테스트하고 exe를 만들어 릴리스로 올리면, 켜져 있던 버전과 상관없이 앱을 켤 때 "업데이트 있음"이 뜹니다. 버전을 올리지 않은 푸시는 릴리스를 만들지 않습니다.
+
+앱이 릴리스를 읽으려면 저장소가 공개여야 합니다.
+
 tf2huds.dev에는 공개 API가 없어 사이트 내부 JSON을 읽습니다. 사이트가 바뀌면 `core/src/catalog.rs`를 고치세요.

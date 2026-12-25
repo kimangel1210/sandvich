@@ -11,7 +11,9 @@ use sandvich_core::{
     custom::{now, Item, Tf2},
     edit,
     play::{self, Game, Outcome, Request},
-    steam, Error, Result,
+    steam,
+    update::{self, Release, Updater},
+    Error, Result,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -270,6 +272,24 @@ fn open_url(url: String) -> Result<()> {
     open(url.as_ref())
 }
 
+#[tauri::command(async)]
+fn update_check() -> Result<Option<Release>> {
+    Updater::default().check(env!("CARGO_PKG_VERSION"))
+}
+
+/// 새 버전으로 바꾸고 다시 켠다.
+#[tauri::command(async)]
+fn update_install(handle: AppHandle, app: State<App>) -> Result<()> {
+    let _busy = app.busy.try_lock().map_err(|_| Error::new("busy", "다른 작업이 진행 중입니다. 끝난 뒤 다시 누르세요."))?;
+    let updater = Updater::default();
+    let release = updater.check(env!("CARGO_PKG_VERSION"))?.ok_or_else(|| Error::new("update", "이미 최신 버전입니다."))?;
+    let exe = std::env::current_exe()?;
+    updater.install(&release, &exe, &|done, total| drop(handle.emit("progress", play::Progress::Download { done, total })))?;
+    std::process::Command::new(&exe).spawn().map_err(|_| Error::new("update", "업데이트했습니다. SANDVICH를 다시 켜주세요."))?;
+    handle.exit(0);
+    Ok(())
+}
+
 #[tauri::command]
 fn restart_as_admin(handle: AppHandle) -> Result<()> {
     #[cfg(windows)]
@@ -305,12 +325,13 @@ fn main() {
                 }
             }
             t.manage(app);
+            std::thread::spawn(|| std::env::current_exe().map(|e| update::clean(&e)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_state, set_permission, detect_path, pick_path, catalog, hud_detail, custom_list, item_toggle,
             item_delete, play, download, edit_scene, edit_save, system_fonts,
-            crosshairs, crosshairs_save, crosshairs_find, open_custom, open_url, restart_as_admin
+            crosshairs, crosshairs_save, crosshairs_find, update_check, update_install, open_custom, open_url, restart_as_admin
         ])
         .run(tauri::generate_context!())
         .expect("앱을 시작하지 못했습니다");

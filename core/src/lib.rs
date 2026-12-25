@@ -9,5 +9,6 @@ pub mod error;
 pub mod kv;
 pub mod play;
 pub mod steam;
+pub mod update;
 
 pub use error::{Error, Result};

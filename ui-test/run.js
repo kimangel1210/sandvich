@@ -15,6 +15,7 @@ function fake({ huds, detail }) {
   let emit;
   const cmd = {
     get_state: () => ({ version: "0.2.0", tf2_path: st.path, folder_permission: st.allow }),
+    update_check: () => st.update ?? null,
     set_permission: ({ allow }) => { st.allow = allow; },
     catalog: () => ({ huds, stale: false }),
     hud_detail: ({ id }) => ({ ...detail, id, name: id, download: { id: "v2", name: "a.zip", bytes: 2859688, date: "2026-08-18T00:34:37.000Z" } }),
@@ -152,6 +153,18 @@ function fake({ huds, detail }) {
   await p.locator(".card", { hasText: "ahud-cc" }).click();
   await p.locator("#search").click();
   await p.keyboard.type("jihong1210"); assert.equal(await rainbow(), false);
+  // 업데이트: 없으면 조용하고, 있으면 표시가 뜨고, 동의해야 설치한다
+  assert.equal(await p.locator("#update").isVisible(), false);
+  await p.evaluate(() => { fake.update = { version: "9.9.9", sha256: "" }; });
+  await p.getByRole("tab", { name: "설정" }).click();
+  await p.getByRole("button", { name: "지금 확인" }).click();
+  await p.locator("#update").click();
+  await p.getByRole("button", { name: "나중에" }).click();
+  await p.locator("#update").click();
+  await snap("update");
+  assert.equal(await p.evaluate(() => fake.calls.some((c) => c[0] === "update_install")), false);
+  await p.getByRole("button", { name: "업데이트", exact: true }).last().click();
+  await p.waitForFunction(() => fake.calls.some((c) => c[0] === "update_install"));
   assert.deepEqual(errors, []);
   await b.close();
   console.log("화면 테스트 통과");

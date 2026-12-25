@@ -1,0 +1,40 @@
+name: 릴리스
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 버전 확인
+        id: version
+        run: |
+          V=$(python3 -c 'import json; print(json.load(open("app/tauri.conf.json"))["version"])')
+          grep -qx "version = \"$V\"" app/Cargo.toml || { echo "::error::app/Cargo.toml과 app/tauri.conf.json의 버전이 다릅니다"; exit 1; }
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - name: 테스트
+        run: cargo test --locked -p sandvich-core
+      - name: 빌드 도구
+        if: steps.version.outputs.new == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-mingw-w64-x86-64 zip
+          rustup target add x86_64-pc-windows-gnu
+      - name: 빌드
+        if: steps.version.outputs.new == 'true'
+        run: scripts/build-windows.sh
+      - name: 릴리스 올리기
+        if: steps.version.outputs.new == 'true'
+        run: |
+          V=${{ steps.version.outputs.v }}
+          gh release create "v$V" dist/SANDVICH.exe dist/SANDVICH.zip dist/latest.json --target "$GITHUB_SHA" --title "SANDVICH v$V" --generate-notes --latest

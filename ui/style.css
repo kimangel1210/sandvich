@@ -100,6 +100,8 @@ footer{display:flex;align-items:center;gap:26px;padding:12px 24px 14px 20px;bord
 footer b,footer span{display:block}
 .ver{width:190px;flex:none;font-size:12px}
 .ver span,.status>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#update{margin-bottom:4px;padding:4px 10px;border-radius:6px;background:var(--pink);color:var(--ink);font-weight:800;white-space:nowrap}
+#update:hover:not(:disabled){background:var(--pink2)}
 .status{flex:1;min-width:0}
 .status b{font-size:15px}
 #bar{height:4px;margin-top:6px;border-radius:2px;background:var(--line);max-width:420px}
