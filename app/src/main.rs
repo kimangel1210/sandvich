@@ -117,7 +117,7 @@ fn pick_path(handle: AppHandle, app: State<App>) -> Result<()> {
     use tauri_plugin_dialog::DialogExt;
     let picked = handle.dialog().file().set_title("Team Fortress 2 폴더 선택").blocking_pick_folder();
     match picked.and_then(|p| p.into_path().ok()) {
-        Some(p) => set_path(&app, Tf2::open(p)?.root().into()),
+        Some(p) => set_path(&app, Tf2::locate(&p)?.root().into()),
         None => Ok(()),
     }
 }

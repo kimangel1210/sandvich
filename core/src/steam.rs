@@ -29,21 +29,40 @@ fn steam_roots() -> Vec<PathBuf> {
 }
 
 pub fn detect() -> Option<PathBuf> {
-    steam_roots().iter().find_map(|s| detect_in(s))
+    let known = steam_roots().iter().find_map(|s| detect_in(s));
+    // Steam 기록에 없으면 드라이브마다 흔한 위치를 본다.
+    known.or_else(|| {
+        let drives = if cfg!(windows) { 'C'..='Z' } else { 'Z'..='A' };
+        drives.map(|d| PathBuf::from(format!("{d}:\\"))).filter(|d| d.is_dir()).find_map(|d| {
+            ["", "SteamLibrary", "Steam", "Games/Steam", "Games/SteamLibrary", "Program Files (x86)/Steam", "Program Files/Steam"]
+                .iter()
+                .find_map(|p| game_in(&d.join(p)))
+        })
+    })
+}
+
+fn game_in(library: &Path) -> Option<PathBuf> {
+    let apps = library.join("steamapps");
+    let manifest = std::fs::read(apps.join("appmanifest_440.acf")).ok().map(|b| vdf_words(&String::from_utf8_lossy(&b)));
+    let named = manifest.and_then(|w| Some(w.windows(2).find(|w| w[0].eq_ignore_ascii_case("installdir"))?[1].clone()));
+    [named.as_deref().unwrap_or("Team Fortress 2"), "Team Fortress 2"]
+        .iter()
+        .map(|n| apps.join("common").join(n))
+        .find(|p| Tf2::open(p).is_ok())
+        // 레지스트리의 경로는 슬래시가 섞여 있어 보기 좋게 고른다.
+        .map(|p| p.components().collect())
 }
 
 pub fn detect_in(steam: &Path) -> Option<PathBuf> {
     let mut libraries = vec![steam.to_path_buf()];
-    if let Ok(s) = std::fs::read_to_string(steam.join("steamapps").join("libraryfolders.vdf")) {
-        let words = vdf_words(&s);
-        libraries.extend(words.windows(2).filter(|w| w[0].eq_ignore_ascii_case("path")).map(|w| PathBuf::from(&w[1])));
+    for list in ["steamapps/libraryfolders.vdf", "config/libraryfolders.vdf"] {
+        let Ok(b) = std::fs::read(steam.join(list)) else { continue };
+        let words = vdf_words(&String::from_utf8_lossy(&b));
+        // 새 형식은 "path" "D:\\...", 예전 형식은 "1" "D:\\..."
+        let is_key = |k: &str| k.eq_ignore_ascii_case("path") || k.parse::<u32>().is_ok();
+        libraries.extend(words.windows(2).filter(|w| is_key(&w[0]) && w[1].contains(['/', '\\'])).map(|w| PathBuf::from(&w[1])));
     }
-    libraries
-        .into_iter()
-        .map(|l| l.join("steamapps").join("common").join("Team Fortress 2"))
-        .find(|p| Tf2::open(p).is_ok())
-        // 레지스트리의 경로는 슬래시가 섞여 있어 보기 좋게 고른다.
-        .map(|p| p.components().collect())
+    libraries.iter().find_map(|l| game_in(l))
 }
 
 pub struct RealGame {

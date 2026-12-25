@@ -220,6 +220,29 @@ fn 다른_드라이브의_라이브러리에서_tf2를_찾는다() {
 }
 
 #[test]
+fn 근처_폴더를_골라도_tf2를_찾는다() {
+    let d = tempfile::tempdir().unwrap();
+    let game = d.path().join("SteamLibrary/steamapps/common/Team Fortress 2");
+    // gameinfo.txt가 없어도 다른 게임 파일로 알아본다
+    put(&game, &[("tf/tf2_misc_dir.vpk", ""), ("tf/custom/x/a.txt", "")]);
+    for p in ["", "tf", "tf/custom", "..", "../..", "../../..", "../../../.."] {
+        assert_eq!(Tf2::locate(&fs::canonicalize(game.join(p)).unwrap()).unwrap().root(), fs::canonicalize(&game).unwrap(), "{p}");
+    }
+    let other = tempfile::tempdir().unwrap();
+    put(other.path(), &[("Dota/x", "")]);
+    let e = Tf2::locate(other.path()).err().unwrap();
+    assert!(e.message.contains("Dota") && e.message.contains(&*other.path().to_string_lossy()));
+}
+
+#[test]
+fn 예전_형식과_다른_설치_이름도_찾는다() {
+    let (steam, lib) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    put(lib.path(), &[("steamapps/common/TF2 새폴더/tf/gameinfo.txt", ""), ("steamapps/appmanifest_440.acf", "\"AppState\"{\"installdir\" \"TF2 새폴더\"}")]);
+    put(steam.path(), &[("config/libraryfolders.vdf", &format!("\"LibraryFolders\"{{\"1\" \"{}\"}}", lib.path().display()))]);
+    assert_eq!(steam::detect_in(steam.path()).unwrap(), lib.path().join("steamapps/common/TF2 새폴더"));
+}
+
+#[test]
 fn 사이트_데이터를_해석한다() {
     let page = decode_page(include_str!("fixtures/list.json")).unwrap();
     let huds = parse_summaries(&page).unwrap();

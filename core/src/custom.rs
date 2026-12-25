@@ -42,13 +42,39 @@ pub struct Tf2 {
     root: PathBuf,
 }
 
+/// 왜 아닌지 알 수 있게, 확인한 위치와 거기 있던 것을 함께 알린다.
+fn not_tf2(dir: &Path) -> String {
+    let seen = match fs::read_dir(dir) {
+        Ok(d) => {
+            let mut n: Vec<String> = d.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            n.sort();
+            n.truncate(8);
+            if n.is_empty() { "폴더가 비어 있습니다.".into() } else { format!("폴더 안에 있는 것: {}", n.join(", ")) }
+        }
+        Err(e) => format!("폴더를 열 수 없습니다: {e}"),
+    };
+    format!("여기에서 Team Fortress 2를 찾지 못했습니다.\n{}\n{seen}\n\nSteam에서 TF2를 우클릭 → 관리 → 로컬 파일 보기를 누르면 열리는 폴더를 골라주세요.", dir.display())
+}
+
 impl Tf2 {
     pub fn open(root: impl Into<PathBuf>) -> Result<Self> {
         let root = root.into();
-        if !root.join("tf").join("gameinfo.txt").is_file() {
-            return Err(Error::new("not_tf2", "이 폴더는 Team Fortress 2 폴더가 아닙니다. (tf\\gameinfo.txt가 없음)"));
+        // 파일 하나가 없거나 막혀 있어도 알아보도록 여러 흔적 중 하나만 있으면 된다.
+        let marks = ["tf/gameinfo.txt", "tf/tf2_misc_dir.vpk", "tf/tf2_textures_dir.vpk", "tf_win64.exe", "tf.exe"];
+        if root.join("tf").is_dir() && marks.iter().any(|m| root.join(m).exists()) {
+            return Ok(Self { root });
         }
-        Ok(Self { root })
+        Err(Error::new("not_tf2", not_tf2(&root)))
+    }
+
+    /// 사용자가 고른 폴더에서 찾는다. `tf`나 `common`, Steam 라이브러리처럼
+    /// 조금 위나 아래를 골라도 알아본다.
+    pub fn locate(picked: &Path) -> Result<Self> {
+        let below = ["", "Team Fortress 2", "common/Team Fortress 2", "steamapps/common/Team Fortress 2", "SteamLibrary/steamapps/common/Team Fortress 2", "Steam/steamapps/common/Team Fortress 2"];
+        let up = picked.ancestors().take(4).filter_map(|a| Self::open(a).ok()).next();
+        up.or_else(|| below.iter().find_map(|b| Self::open(picked.join(b)).ok()))
+            .map(|t| Self { root: t.root.components().collect() })
+            .ok_or_else(|| Error::new("not_tf2", not_tf2(picked)))
     }
     pub fn root(&self) -> &Path {
         &self.root
