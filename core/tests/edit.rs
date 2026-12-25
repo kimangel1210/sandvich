@@ -138,8 +138,13 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     assert!(crosshair::live(&t, Some("a")).unwrap());
     assert!(old.iter().all(|p| p.exists()) && arts().len() == 4, "{:?}", arts());
     let list = cfg("sandvich_list");
+    // 이름이 가리키는 곳에 실제로 그림이 있어야 한다
+    for w in list.split_whitespace().filter(|w| w.starts_with("../")) {
+        let p = pack.join("materials/vgui").join(w.trim_start_matches("../").trim_end_matches(';'));
+        assert!(p.with_extension("vmt").is_file() && p.with_extension("vtf").is_file(), "{}", p.display());
+    }
     let new = arts().into_iter().filter(|p| !old.contains(p)).map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()).find(|n| n.starts_with("sandvich_a_")).unwrap();
-    assert!(list.contains(&format!("alias sandvich_x0 \"cl_crosshair_scale 16; cl_crosshair_file {new}; alias sandvich_next sandvich_x1\"")), "{list}");
+    assert!(list.contains(&format!("alias sandvich_x0 \"cl_crosshair_scale 16; cl_crosshair_file ../replay/thumbnails/sandvich/{new}; alias sandvich_next sandvich_x1\"")), "{list}");
     assert!(list.contains("alias sandvich_next sandvich_weapon\"") && cfg("sandvich_live").contains("sandvich_x0"));
     s.keys.next = "F8".into();
     assert!(crosshair::save(&t, &s).is_err());

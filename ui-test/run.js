@@ -166,9 +166,9 @@ const log = JSON.parse(fs.readFileSync(path.join(root, "changelog.json")));
   await p.getByRole("button", { name: "패치 내역" }).click();
   assert.equal(await p.locator(".notes h3").count(), log.length); await snap("changelog");
   await p.locator("dialog").getByRole("button", { name: "확인" }).click();
-  await p.evaluate(() => { localStorage.setItem("version", "1.1.1"); S.settings.version = "1.3.0"; whatsNew(); });
+  await p.evaluate((v) => { localStorage.setItem("version", "1.1.1"); S.settings.version = v; whatsNew(); }, log[0].version);
   await p.getByText("업데이트했습니다").waitFor();
-  assert.deepEqual((await p.locator(".notes h3").allTextContents()).map((t) => t.slice(0, 6)), ["v1.3.0", "v1.2.0"]);
+  assert.deepEqual(await p.locator(".notes h3").allTextContents(), log.slice(0, log.findIndex((c) => c.version === "1.1.1")).map((c) => `v${c.version}${c.date}`));
   await p.locator("dialog").getByRole("button", { name: "확인" }).click();
   // 업데이트: 없으면 조용하고, 있으면 표시가 뜨고, 동의해야 설치한다
   assert.equal(await p.locator("#update").isVisible(), false);

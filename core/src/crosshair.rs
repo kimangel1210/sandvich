@@ -112,7 +112,7 @@ fn write_art(pack: &std::path::Path, list: &[Crosshair]) -> Result<()> {
                 fs::write(vtf, assets::encode_vtf(&img))?;
                 fs::write(
                     dir.join(format!("{tex}.vmt")),
-                    format!("\"UnlitGeneric\"\r\n{{\r\n\t\"$basetexture\" \"{at}/{tex}\"\r\n\t\"$translucent\" \"1\"\r\n\t\"$vertexcolor\" \"1\"\r\n\t\"$vertexalpha\" \"1\"\r\n\t\"$ignorez\" \"1\"\r\n}}\r\n"),
+                    format!("\"UnlitGeneric\"\r\n{{\r\n\t\"$basetexture\" \"{}/{tex}\"\r\n\t\"$translucent\" \"1\"\r\n\t\"$vertexcolor\" \"1\"\r\n\t\"$vertexalpha\" \"1\"\r\n\t\"$ignorez\" \"1\"\r\n}}\r\n", ART[0]),
                 )?;
             }
         }
@@ -125,7 +125,9 @@ fn write_live(pack: &std::path::Path, s: &Store, focus: Option<&str>) -> Result<
     let cfg = pack.join("cfg");
     fs::create_dir_all(&cfg)?;
     // cl_crosshair_file로 그릴 때는 그림 크기와 상관없이 scale의 2배가 화면 크기다.
-    let show = |c: &Crosshair| format!("cl_crosshair_scale {}; cl_crosshair_file {}", c.image().map_or(32, |i| i.w / 2), c.texture());
+    // 게임은 이 이름을 vgui/crosshairs/ 뒤에 붙인다. 그 폴더의 커스텀 파일은 sv_pure
+    // 서버가 막을 수 있어, 허용되는 폴더로 돌아 들어간다.
+    let show = |c: &Crosshair| format!("cl_crosshair_scale {}; cl_crosshair_file ../replay/thumbnails/sandvich/{}", c.image().map_or(32, |i| i.w / 2), c.texture());
     let list: Vec<&Crosshair> = s.list.iter().take(64).collect();
     let mut text = String::new();
     for (i, c) in list.iter().enumerate() {
