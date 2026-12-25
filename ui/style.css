@@ -124,7 +124,7 @@ footer b,footer span{display:block}
 #menu button{display:block;width:100%;padding:9px 12px;text-align:left;border-radius:6px;font-weight:600}
 #menu button:hover:not(:disabled){background:var(--line)}
 
-#rainbow{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;clip-path:inset(0 100% 0 0);transition:opacity .5s,clip-path 1.1s ease-out;
+#rainbow{position:fixed;inset:0;z-index:20;pointer-events:none;opacity:0;clip-path:inset(0 100% 0 0);transition:opacity .5s,clip-path 1.1s ease-out;
   background:radial-gradient(ellipse 62vw 92vh at 50% 100%,transparent 70%,#9b5cff 71% 74%,#4d7dff 75% 78%,#35c8ff 79% 81%,#4fdc7b 82% 85%,#ffe14d 86% 89%,#ff9a3d 90% 93%,#ff4d5e 94% 97%,transparent 99%)}
 #rainbow.on{opacity:.8;clip-path:inset(0)}
 

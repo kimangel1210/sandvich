@@ -375,16 +375,26 @@ window.addEventListener("resize", syncMaximized);
 syncMaximized();
 
 /* 이스터 에그: jihong1210을 치면 무지개가 뜨고, 다시 치면 사라진다.
-   한글 입력 상태에서도 되도록 글자가 아니라 누른 키를 본다. */
+   한글 상태에서도 되도록 누른 키를 보고, 키를 알려주지 않는 입력기에서는
+   입력칸에 들어온 글자를 본다. */
 const SECRET = "jihong1210";
-let typed = "";
-document.addEventListener("keydown", (e) => {
-  const key = /^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(e.code)?.[1];
-  if (!key || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-  typed = (typed + key.toLowerCase()).slice(-SECRET.length);
-  if (typed !== SECRET) return;
-  typed = "";
+const JAMO = { "ㅓ": "j", "ㅑ": "i", "ㅗ": "h", "ㅐ": "o", "ㅙ": "ho", "ㅜ": "n", "ㅎ": "g" };
+let typed = "", toggled = 0;
+function rainbow() {
+  if (Date.now() - toggled < 300) return; // 키와 글자로 두 번 잡혀도 한 번만
+  toggled = Date.now(); typed = "";
   $("#rainbow").classList.toggle("on");
+}
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Backspace") return void (typed = typed.slice(0, -1));
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  const key = /^(?:Key|Digit|Numpad)([A-Z0-9])$/.exec(e.code)?.[1] ?? JAMO[e.key] ?? (/^[a-z0-9]$/i.test(e.key) ? e.key : "");
+  typed = (typed + key.toLowerCase()).slice(-SECRET.length);
+  if (typed === SECRET) rainbow();
+}, true);
+window.addEventListener("input", (e) => {
+  const text = [...String(e.target.value ?? "")].map((c) => JAMO[c] ?? c).join("").toLowerCase();
+  if (text.endsWith(SECRET)) rainbow();
 }, true);
 
 (async () => {

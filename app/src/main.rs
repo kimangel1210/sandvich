@@ -325,6 +325,10 @@ fn main() {
                 }
             }
             t.manage(app);
+            // 창을 누르기 전에도 키 입력을 받게 한다.
+            if let Some(w) = t.get_webview_window("main") {
+                let _ = w.set_focus();
+            }
             std::thread::spawn(|| std::env::current_exe().map(|e| update::clean(&e)));
             Ok(())
         })

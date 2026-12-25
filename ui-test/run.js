@@ -153,6 +153,12 @@ function fake({ huds, detail }) {
   await p.locator(".card", { hasText: "ahud-cc" }).click();
   await p.locator("#search").click();
   await p.keyboard.type("jihong1210"); assert.equal(await rainbow(), false);
+  // 오타를 지우고 이어 쳐도, 키 정보 없이 글자만 들어와도(한글 입력기) 된다
+  await p.waitForTimeout(350);
+  await p.keyboard.type("jihonh"); await p.keyboard.press("Backspace"); await p.keyboard.type("g1210"); assert.equal(await rainbow(), true);
+  await p.waitForTimeout(350);
+  await p.locator("#search").evaluate((e) => { e.value = "ㅓㅑㅙㅜㅎ1210"; e.dispatchEvent(new Event("input", { bubbles: true })); }); assert.equal(await rainbow(), false);
+  await p.locator("#search").fill("");
   // 업데이트: 없으면 조용하고, 있으면 표시가 뜨고, 동의해야 설치한다
   assert.equal(await p.locator("#update").isVisible(), false);
   await p.evaluate(() => { fake.update = { version: "9.9.9", sha256: "" }; });
