@@ -8,13 +8,14 @@ const huds = un(flat("list.json")).huds.map((h) => ({ id: h.id, name: h.name, au
 const raw = un(flat("detail.json")).hud;
 const detail = { author: raw.user.name, description: raw.description, screenshots: raw.screenshots.map((s) => img(raw.id, s.name)), download_count: 2396, aspect_ratios: ["16:9"], links: [{ label: "tf2huds.dev", url: "https://tf2huds.dev" }, { label: "GitHub", url: "https://github.com" }] };
 
-function fake({ huds, detail }) {
+function fake({ huds, detail, log }) {
   const st = window.fake = { calls: [], running: false, variants: null, error: null, path: "D:\\SteamLibrary\\steamapps\\common\\Team Fortress 2", allow: false,
     items: [{ id: "on/m0rehud", name: "m0rehud", is_hud: true, is_vpk: false, enabled: true, bytes: 9e6, marker: null, outdated: false },
       { id: "on/hitsounds.vpk", name: "hitsounds.vpk", is_hud: false, is_vpk: true, enabled: true, bytes: 4e5, marker: null, outdated: false }] };
   let emit;
   const cmd = {
     get_state: () => ({ version: "0.2.0", tf2_path: st.path, folder_permission: st.allow }),
+    changelog: () => log,
     update_check: () => st.update ?? null,
     set_permission: ({ allow }) => { st.allow = allow; },
     catalog: () => ({ huds, stale: false }),
@@ -52,11 +53,12 @@ function fake({ huds, detail }) {
   };
 }
 
+const log = JSON.parse(fs.readFileSync(path.join(root, "changelog.json")));
 (async () => {
   const out = process.argv[2], b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1240, height: 800 }, deviceScaleFactor: out ? 2 : 1 });
   const errors = []; p.on("pageerror", (e) => errors.push(e.message));
-  await p.addInitScript(fake, { huds, detail });
+  await p.addInitScript(fake, { huds, detail, log });
   await p.goto("file://" + path.join(root, "ui/index.html"));
   const snap = async (n) => { if (out) { await p.waitForTimeout(600); await p.screenshot({ path: path.join(out, n + ".png") }); } };
   const plays = () => p.evaluate(() => fake.calls.filter((c) => c[0] === "play").map((c) => c[1].request));
@@ -159,14 +161,24 @@ function fake({ huds, detail }) {
   await p.waitForTimeout(350);
   await p.locator("#search").evaluate((e) => { e.value = "ㅓㅑㅙㅜㅎ1210"; e.dispatchEvent(new Event("input", { bubbles: true })); }); assert.equal(await rainbow(), false);
   await p.locator("#search").fill("");
+  // 패치 내역: 버튼으로 전체를, 업데이트 뒤 처음 켤 때는 새로 바뀐 것만
+  await p.getByRole("tab", { name: "설정" }).click();
+  await p.getByRole("button", { name: "패치 내역" }).click();
+  assert.equal(await p.locator(".notes h3").count(), log.length); await snap("changelog");
+  await p.locator("dialog").getByRole("button", { name: "확인" }).click();
+  await p.evaluate(() => { localStorage.setItem("version", "1.1.1"); S.settings.version = "1.3.0"; whatsNew(); });
+  await p.getByText("업데이트했습니다").waitFor();
+  assert.deepEqual((await p.locator(".notes h3").allTextContents()).map((t) => t.slice(0, 6)), ["v1.3.0", "v1.2.0"]);
+  await p.locator("dialog").getByRole("button", { name: "확인" }).click();
   // 업데이트: 없으면 조용하고, 있으면 표시가 뜨고, 동의해야 설치한다
   assert.equal(await p.locator("#update").isVisible(), false);
-  await p.evaluate(() => { fake.update = { version: "9.9.9", sha256: "" }; });
+  await p.evaluate(() => { fake.update = { version: "9.9.9", sha256: "", changes: [{ version: "9.9.9", items: ["아주 새로운 기능"] }] }; });
   await p.getByRole("tab", { name: "설정" }).click();
   await p.getByRole("button", { name: "지금 확인" }).click();
   await p.locator("#update").click();
   await p.getByRole("button", { name: "나중에" }).click();
   await p.locator("#update").click();
+  await p.locator("dialog").getByText("아주 새로운 기능").waitFor();
   await snap("update");
   assert.equal(await p.evaluate(() => fake.calls.some((c) => c[0] === "update_install")), false);
   await p.getByRole("button", { name: "업데이트", exact: true }).last().click();

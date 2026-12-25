@@ -201,11 +201,13 @@ fn download(handle: AppHandle, app: State<App>, id: String, variant: Option<Stri
 struct Saved {
     /// 게임이 켜져 있으면 다음 플레이 때 적용된다.
     applied: bool,
+    /// 켜져 있는 게임에서 단축키를 누르면 바로 나온다.
+    live: bool,
     warnings: Vec<String>,
 }
 fn tune(tf2: &Tf2) -> Saved {
     let applied = !steam::RealGame::new(tf2).running();
-    Saved { applied, warnings: if applied { play::tune(tf2) } else { vec![] } }
+    Saved { applied, live: false, warnings: if applied { play::tune(tf2) } else { vec![] } }
 }
 
 #[tauri::command(async)]
@@ -232,10 +234,25 @@ fn crosshairs(app: State<App>) -> Result<crosshair::Store> {
 }
 
 #[tauri::command(async)]
-fn crosshairs_save(app: State<App>, store: crosshair::Store) -> Result<Saved> {
+fn crosshairs_save(app: State<App>, store: crosshair::Store, focus: Option<String>) -> Result<Saved> {
     let (tf2, _busy) = app.managed()?;
     crosshair::save(&tf2, &store)?;
-    Ok(tune(&tf2))
+    let mut saved = tune(&tf2);
+    if !saved.applied {
+        saved.live = crosshair::live(&tf2, focus.as_deref())?;
+    }
+    Ok(saved)
+}
+
+/// 게임에서 이미 쓰는 키와 그 명령
+#[tauri::command(async)]
+fn keys_taken(app: State<App>) -> Result<std::collections::BTreeMap<String, String>> {
+    Ok(crosshair::taken(&app.tf2()?))
+}
+
+#[tauri::command]
+fn changelog() -> Vec<update::Changes> {
+    update::changelog()
 }
 
 #[tauri::command(async)]
@@ -335,7 +352,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_state, set_permission, detect_path, pick_path, catalog, hud_detail, custom_list, item_toggle,
             item_delete, play, download, edit_scene, edit_save, system_fonts,
-            crosshairs, crosshairs_save, crosshairs_find, update_check, update_install, open_custom, open_url, restart_as_admin
+            crosshairs, crosshairs_save, crosshairs_find, keys_taken, changelog, update_check, update_install, open_custom, open_url, restart_as_admin
         ])
         .run(tauri::generate_context!())
         .expect("앱을 시작하지 못했습니다");

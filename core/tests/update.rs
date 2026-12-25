@@ -22,7 +22,7 @@ fn serve(files: HashMap<String, Vec<u8>>) -> String {
 fn site(version: &str, exe: &[u8], hash_of: &[u8]) -> Updater {
     let hash: String = Sha256::digest(hash_of).iter().map(|b| format!("{b:02x}")).collect();
     Updater::at(&serve(HashMap::from([
-        ("/latest/download/latest.json".into(), format!("{{\"version\":\"{version}\",\"sha256\":\"{hash}\"}}").into_bytes()),
+        ("/latest/download/latest.json".into(), format!("{{\"version\":\"{version}\",\"sha256\":\"{hash}\",\"changes\":[{{\"version\":\"{version}\",\"items\":[\"새것\"]}},{{\"version\":\"0.0.1\",\"items\":[\"옛것\"]}}]}}").into_bytes()),
         (format!("/download/v{version}/SANDVICH.exe"), exe.to_vec()),
     ])), false)
 }
@@ -36,6 +36,7 @@ fn 새_버전이면_바꿔_끼우고_예전_것을_치운다() {
     assert_eq!(u.check("1.10.0").unwrap(), None);
     assert_eq!(u.check("2.0.0").unwrap(), None);
     let r = u.check("1.9.9").unwrap().unwrap();
+    assert_eq!(r.changes.iter().map(|c| c.version.as_str()).collect::<Vec<_>>(), ["1.10.0"]);
     u.install(&r, &exe, &|_, _| {}).unwrap();
     assert_eq!(fs::read(&exe).unwrap(), b"new exe");
     clean(&exe);
@@ -53,4 +54,12 @@ fn 파일이_다르거나_릴리스가_없으면_그대로_둔다() {
     assert_eq!((fs::read(&exe).unwrap(), fs::read_dir(d.path()).unwrap().count()), (b"old".to_vec(), 1));
     assert!(Updater::at(&serve(HashMap::new()), false).check("1.0.0").is_err());
     assert!(site("../../x", b"", b"").check("1.0.0").is_err());
+}
+
+#[test]
+fn 패치_내역이_지금_버전부터_시작한다() {
+    let conf = include_str!("../../app/tauri.conf.json");
+    let log = changelog();
+    assert!(conf.contains(&format!("\"version\": \"{}\"", log[0].version)), "changelog.json에 새 버전을 적어주세요");
+    assert!(log.iter().all(|c| !c.items.is_empty()));
 }

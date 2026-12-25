@@ -269,8 +269,8 @@ const Editor = {
   },
 };
 
-async function savedNotice(r) {
-  S.flash = r.applied ? "저장하고 적용했습니다" : "저장했습니다. 다음 플레이 때 적용됩니다";
+async function savedNotice(r, live) {
+  S.flash = live ? live : r.applied ? "저장하고 적용했습니다" : "저장했습니다. 다음 플레이 때 적용됩니다";
   renderFooter();
   if (r.warnings.length) await ask({ title: "저장은 했지만 확인이 필요합니다", text: r.warnings.join("\n"), ok: "확인", cancel: null });
 }

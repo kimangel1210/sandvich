@@ -34,6 +34,12 @@ impl Crosshair {
         let side = SIDES.into_iter().find(|s| s * s * 4 == rgba.len())?;
         Some(Image { w: side, h: side, rgba })
     }
+    /// 게임은 한 번 읽은 그림을 기억하므로, 그림이 바뀌면 이름도 바뀌게 한다.
+    fn texture(&self) -> String {
+        let mut h = std::hash::DefaultHasher::new();
+        self.rgba.hash(&mut h);
+        format!("sandvich_{}_{:08x}", self.id, h.finish() as u32)
+    }
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Hash)]
 #[serde(default)]
@@ -43,6 +49,21 @@ pub struct Store {
     pub default: Option<String>,
     /// 무기 스크립트 이름 → 크로스헤어 id
     pub weapons: BTreeMap<String, String>,
+    pub keys: Keys,
+}
+/// 게임 안에서 쓰는 단축키. 비어 있으면 쓰지 않는다.
+#[derive(Debug, Clone, Serialize, Deserialize, Hash)]
+#[serde(default)]
+pub struct Keys {
+    /// SANDVICH에서 마지막으로 저장한 크로스헤어로 바꾸기
+    pub apply: String,
+    /// 다음 크로스헤어로 넘기기
+    pub next: String,
+}
+impl Default for Keys {
+    fn default() -> Self {
+        Self { apply: "F8".into(), next: "F9".into() }
+    }
 }
 #[derive(Serialize)]
 pub struct Found {
@@ -59,7 +80,7 @@ pub fn load(tf2: &Tf2) -> Store {
 }
 pub fn active(tf2: &Tf2) -> bool {
     let s = load(tf2);
-    s.enabled && (s.default.is_some() || !s.weapons.is_empty())
+    s.enabled && !s.list.is_empty()
 }
 pub fn save(tf2: &Tf2, s: &Store) -> Result<()> {
     let id_ok = |i: &str| !i.is_empty() && i.len() < 40 && i.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
@@ -68,7 +89,84 @@ pub fn save(tf2: &Tf2, s: &Store) -> Result<()> {
             return Err(Error::new("bad_value", "크로스헤어 데이터가 올바르지 않습니다."));
         }
     }
+    // cfg에 그대로 적히므로 키 이름만 허용한다.
+    let key_ok = |k: &str| k.len() < 12 && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if !key_ok(&s.keys.apply) || !key_ok(&s.keys.next) || (!s.keys.apply.is_empty() && s.keys.apply == s.keys.next) {
+        return Err(Error::new("bad_value", "두 단축키를 서로 다른 키로 정해주세요."));
+    }
     assets::write_json(&file(tf2), s)
+}
+
+const ART: [&str; 2] = ["vgui/replay/thumbnails/sandvich", "vgui/crosshairs"];
+
+/// 그림을 두 곳에 쓴다. 첫째는 무기 파일이 쓰는 자리(sv_pure 서버에서도 허용),
+/// 둘째는 게임의 크로스헤어 설정이 보는 자리다. 이미 있는 그림은 건너뛴다.
+fn write_art(pack: &std::path::Path, list: &[Crosshair]) -> Result<()> {
+    for c in list {
+        let (img, tex) = (c.image().ok_or_else(|| Error::new("bad_value", "크로스헤어 데이터가 손상되었습니다."))?, c.texture());
+        for at in ART {
+            let dir = pack.join("materials").join(at);
+            fs::create_dir_all(&dir)?;
+            let vtf = dir.join(format!("{tex}.vtf"));
+            if !vtf.exists() {
+                fs::write(vtf, assets::encode_vtf(&img))?;
+                fs::write(
+                    dir.join(format!("{tex}.vmt")),
+                    format!("\"UnlitGeneric\"\r\n{{\r\n\t\"$basetexture\" \"{at}/{tex}\"\r\n\t\"$translucent\" \"1\"\r\n\t\"$vertexcolor\" \"1\"\r\n\t\"$vertexalpha\" \"1\"\r\n\t\"$ignorez\" \"1\"\r\n}}\r\n"),
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// 게임 안에서 바꿀 때 쓰는 cfg. 게임은 exec 할 때마다 파일을 새로 읽는다.
+fn write_live(pack: &std::path::Path, s: &Store, focus: Option<&str>) -> Result<()> {
+    let cfg = pack.join("cfg");
+    fs::create_dir_all(&cfg)?;
+    // cl_crosshair_file로 그릴 때는 그림 크기와 상관없이 scale의 2배가 화면 크기다.
+    let show = |c: &Crosshair| format!("cl_crosshair_scale {}; cl_crosshair_file {}", c.image().map_or(32, |i| i.w / 2), c.texture());
+    let list: Vec<&Crosshair> = s.list.iter().take(64).collect();
+    let mut text = String::new();
+    for (i, c) in list.iter().enumerate() {
+        let next = if i + 1 < list.len() { format!("sandvich_x{}", i + 1) } else { "sandvich_weapon".into() };
+        text.push_str(&format!("alias sandvich_x{i} \"{}; alias sandvich_next {next}\"\r\n", show(c)));
+    }
+    // 끝까지 넘기면 무기별 설정으로 돌아온다.
+    text.push_str("alias sandvich_weapon \"exec sandvich_weapon; alias sandvich_next sandvich_x0\"\r\nalias sandvich_next sandvich_x0\r\n");
+    fs::write(cfg.join("sandvich_list.cfg"), text)?;
+    fs::write(cfg.join("sandvich_weapon.cfg"), "cl_crosshair_scale 32\r\ncl_crosshair_file \"\"\r\n")?;
+    let at = list.iter().position(|c| Some(c.id.as_str()) == focus).or_else(|| list.iter().position(|c| Some(&c.id) == s.default.as_ref())).unwrap_or(0);
+    Ok(fs::write(cfg.join("sandvich_live.cfg"), format!("exec sandvich_list\r\nsandvich_x{at}\r\n"))?)
+}
+
+/// 게임이 켜져 있을 때 새 그림을 넣는다. 쓰이고 있을 파일은 지우거나 바꾸지 않는다.
+/// 게임이 이 모드를 읽고 있지 않으면 `false`.
+pub fn live(tf2: &Tf2, focus: Option<&str>) -> Result<bool> {
+    let (s, pack) = (load(tf2), tf2.custom().join(PACK));
+    if !active(tf2) || s.keys.apply.is_empty() || !pack.join("cfg").join(format!("{CFG}.cfg")).exists() {
+        return Ok(false);
+    }
+    write_art(&pack, &s.list)?;
+    write_live(&pack, &s, focus)?;
+    Ok(true)
+}
+
+/// 게임 설정에 저장된 키 → 명령
+fn binds(tf2: &Tf2) -> Vec<(String, String)> {
+    let text = fs::read(tf2.root().join("tf/cfg/config.cfg")).map(|b| kv::decode(&b)).unwrap_or_default();
+    text.lines()
+        .map(custom::vdf_words)
+        .filter(|w| w.len() >= 3 && w[0].eq_ignore_ascii_case("bind"))
+        .map(|w| (w[1].to_uppercase(), w[2].clone()))
+        .collect()
+}
+fn is_ours(cmd: &str) -> bool {
+    cmd.contains("sandvich_")
+}
+/// 이미 다른 일에 쓰이는 키
+pub fn taken(tf2: &Tf2) -> BTreeMap<String, String> {
+    binds(tf2).into_iter().filter(|(_, c)| !c.is_empty() && !is_ours(c)).collect()
 }
 
 /// 저장된 설정대로 모드를 다시 만든다. 무기 파일을 하나도 못 읽으면 오류.
@@ -96,45 +194,50 @@ pub fn sync(tf2: &Tf2) -> Result<()> {
         let Some(weapon) = name.strip_prefix("scripts/").and_then(|n| n.strip_suffix(".ctx").or(n.strip_suffix(".txt"))) else { continue };
         let Some(id) = weapon.starts_with("tf_weapon_").then(|| s.weapons.get(weapon).or(s.default.as_ref())).flatten() else { continue };
         let Some(text) = vpk.as_ref().and_then(|v| v.read(name)).and_then(|b| script(b, name.ends_with(".ctx"))) else { continue };
-        if let Some(img) = s.list.iter().find(|c| c.id == *id).and_then(|c| c.image()) {
-            scripts.push((weapon.to_string(), with_crosshair(&text, id, img.w)));
+        if let Some((img, tex)) = s.list.iter().find(|c| c.id == *id).and_then(|c| Some((c.image()?, c.texture()))) {
+            scripts.push((weapon.to_string(), with_crosshair(&text, &tex, img.w)));
         }
     }
-    if scripts.is_empty() {
-        return Err(Error::new("no_weapons", "TF2의 무기 파일을 읽지 못해 크로스헤어를 적용하지 못했습니다."));
-    }
+    // 무기 파일을 못 읽어도 단축키로 바꾸는 것은 되므로 끝까지 만들고 알린다.
+    let failed = scripts.is_empty() && (s.default.is_some() || !s.weapons.is_empty());
     let build = tf2.data().join("crosshair_build");
     if build.exists() {
         fs::remove_dir_all(&build)?;
     }
-    // sv_pure 서버에서도 허용되는 경로
-    let art = build.join("materials/vgui/replay/thumbnails/sandvich");
-    for d in [&build.join("scripts"), &build.join("cfg"), &art] {
+    for d in [build.join("scripts"), build.join("cfg")] {
         fs::create_dir_all(d)?;
     }
     for (w, t) in scripts {
         fs::write(build.join("scripts").join(w + ".txt"), t)?;
     }
-    for c in &s.list {
-        let img = c.image().ok_or_else(|| Error::new("bad_value", "크로스헤어 데이터가 손상되었습니다."))?;
-        fs::write(art.join(format!("{}.vtf", c.id)), assets::encode_vtf(&img))?;
-        fs::write(
-            art.join(format!("{}.vmt", c.id)),
-            format!("\"UnlitGeneric\"\r\n{{\r\n\t\"$basetexture\" \"vgui/replay/thumbnails/sandvich/{}\"\r\n\t\"$translucent\" \"1\"\r\n\t\"$vertexcolor\" \"1\"\r\n\t\"$vertexalpha\" \"1\"\r\n\t\"$ignorez\" \"1\"\r\n}}\r\n", c.id),
-        )?;
-    }
+    write_art(&build, &s.list)?;
+    write_live(&build, &s, None)?;
     // 게임의 색과 모양 설정이 그림을 덮지 않게 한다. 크기는 32가 원래 크기라
     // 그림 한 칸이 화면 한 픽셀이 된다.
-    fs::write(
-        build.join("cfg").join(format!("{CFG}.cfg")),
-        "crosshair 1\r\ncl_crosshair_file \"\"\r\ncl_crosshair_scale 32\r\ncl_crosshair_red 255\r\ncl_crosshair_green 255\r\ncl_crosshair_blue 255\r\n",
-    )?;
-    fs::write(build.join("sandvich.txt"), hash)?;
+    let mut cfg = String::from("crosshair 1\r\ncl_crosshair_red 255\r\ncl_crosshair_green 255\r\ncl_crosshair_blue 255\r\nexec sandvich_weapon\r\nexec sandvich_list\r\n");
+    // 키를 바꿨다면 예전 키에 남은 우리 명령만 지운다.
+    for (k, _) in binds(tf2).iter().filter(|(k, c)| is_ours(c) && !k.eq_ignore_ascii_case(&s.keys.apply) && !k.eq_ignore_ascii_case(&s.keys.next)) {
+        if k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+            cfg.push_str(&format!("unbind {k}\r\n"));
+        }
+    }
+    for (k, cmd) in [(&s.keys.apply, "exec sandvich_live"), (&s.keys.next, "sandvich_next")] {
+        if !k.is_empty() {
+            cfg.push_str(&format!("bind {k} \"{cmd}\"\r\n"));
+        }
+    }
+    fs::write(build.join("cfg").join(format!("{CFG}.cfg")), cfg)?;
+    // 덜 만들어졌으면 다음 플레이 때 다시 시도하게 한다.
+    fs::write(build.join("sandvich.txt"), if failed { "SANDVICH incomplete" } else { &hash })?;
     if dir.exists() {
         fs::remove_dir_all(&dir)?;
     }
     fs::create_dir_all(tf2.custom())?;
-    Ok(fs::rename(build, dir)?)
+    fs::rename(build, dir)?;
+    if failed {
+        return Err(Error::new("no_weapons", "TF2의 무기 파일을 읽지 못했습니다. 크로스헤어는 게임에서 단축키를 눌러야 나옵니다."));
+    }
+    Ok(())
 }
 
 fn script(b: Vec<u8>, encrypted: bool) -> Option<String> {

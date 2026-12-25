@@ -45,7 +45,7 @@ scripts/build-windows.sh
 
 ### 새 버전 내기
 
-`app/Cargo.toml`과 `app/tauri.conf.json`의 버전을 같이 올려 `main`에 푸시합니다. GitHub Actions가 테스트하고 exe를 만들어 릴리스로 올리면, 켜져 있던 버전과 상관없이 앱을 켤 때 "업데이트 있음"이 뜹니다. 버전을 올리지 않은 푸시는 릴리스를 만들지 않습니다.
+`app/Cargo.toml`과 `app/tauri.conf.json`의 버전을 같이 올리고 `changelog.json` 맨 위에 바뀐 점을 적어 `main`에 푸시합니다. GitHub Actions가 테스트하고 exe를 만들어 릴리스로 올리면, 켜져 있던 버전과 상관없이 앱을 켤 때 "업데이트 있음"이 뜹니다. 버전을 올리지 않은 푸시는 릴리스를 만들지 않습니다.
 
 앱이 릴리스를 읽으려면 저장소가 공개여야 합니다.
 

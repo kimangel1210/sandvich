@@ -11,6 +11,21 @@ const MAX: u64 = 200 * 1024 * 1024;
 pub struct Release {
     pub version: String,
     pub sha256: String,
+    /// 버전별로 바뀐 것. 최신이 먼저.
+    #[serde(default)]
+    pub changes: Vec<Changes>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Changes {
+    pub version: String,
+    #[serde(default)]
+    pub date: String,
+    pub items: Vec<String>,
+}
+
+/// 앱에 들어 있는 패치 내역
+pub fn changelog() -> Vec<Changes> {
+    serde_json::from_str(include_str!("../../changelog.json")).expect("changelog.json")
 }
 
 pub struct Updater {
@@ -49,8 +64,9 @@ impl Updater {
             Ok(r) => r.into_string().map_err(|_| failed())?,
             Err(_) => return Err(failed()),
         };
-        let r: Release = serde_json::from_str(&body).map_err(|_| failed())?;
+        let mut r: Release = serde_json::from_str(&body).map_err(|_| failed())?;
         let (new, now) = (parse(&r.version).ok_or_else(failed)?, parse(current).ok_or_else(failed)?);
+        r.changes.retain(|c| parse(&c.version).is_some_and(|v| v > now && v <= new));
         Ok((new > now).then_some(r))
     }
 

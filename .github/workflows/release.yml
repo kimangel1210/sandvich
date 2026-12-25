@@ -37,4 +37,4 @@ jobs:
         if: steps.version.outputs.new == 'true'
         run: |
           V=${{ steps.version.outputs.v }}
-          gh release create "v$V" dist/SANDVICH.exe dist/SANDVICH.zip dist/latest.json --target "$GITHUB_SHA" --title "SANDVICH v$V" --generate-notes --latest
+          gh release create "v$V" dist/SANDVICH.exe dist/SANDVICH.zip dist/latest.json --target "$GITHUB_SHA" --title "SANDVICH v$V" --notes-file dist/notes.md --latest

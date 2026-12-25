@@ -7,6 +7,7 @@ const PRESETS = { "점": { cross: false, circle: false, dot: true, dotSize: 4 },
 /* 프리셋 그림. #은 고른 색, 나머지 글자는 정해진 색, 점은 빈칸. 검은 외곽선은 자동으로 두른다. */
 const ART_COLORS = { b: "#e0b073", g: "#5fc46a", r: "#e8476f", y: "#ffc64a", o: "#7fae3a", w: "#ffffff", k: "#101010" };
 const ART = {
+  "크리퍼": { color: "#5fc46a", size: 3, art: "########|#kk##kk#|#kk##kk#|###kk###|##kkkk##|##kkkk##|##k##k##|########" },
   "하트": { color: "#ff4d6d", art: "..##....##..|.####..####.|############|############|############|.##########.|..########..|...######...|....####....|.....##....." },
   "빈 하트": { color: "#ff4d6d", art: "..##....##..|.#..#..#..#.|#....##....#|#..........#|#..........#|.#........#.|..#......#..|...#....#...|....#..#....|.....##....." },
   "별": { color: "#ffd84d", art: ".....##.....|.....##.....|....####....|############|.##########.|..########..|..########..|.####..####.|.##......##." },
@@ -20,6 +21,7 @@ const ART = {
   "꺾쇠": { color: "#ff9a3d", art: "............|............|............|............|............|.....##.....|....####....|...##..##...|..##....##..|.##......##.|##........##" },
   "네 점": { color: "#ff5f8f", art: "....##....|....##....|..........|..........|##......##|##......##|..........|..........|....##....|....##...." },
 };
+const KEYS = [...Array.from({ length: 12 }, (_, i) => `F${i + 1}`), ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "MOUSE4", "MOUSE5", "INS", "DEL", "HOME", "END", "PGUP", "PGDN", "CAPSLOCK"];
 const WEAPONS = {
   "스카웃": { scattergun: "스캐터건", handgun_scout_primary: "숏스탑", soda_popper: "탄산 음료건", pep_brawler_blaster: "베이비 페이스", pistol_scout: "권총", handgun_scout_secondary: "윙어·예쁜 권총", cleaver: "날아다니는 단두대", bat: "방망이" },
   "솔저": { rocketlauncher: "로켓 발사기", rocketlauncher_directhit: "직격포", rocketlauncher_airstrike: "공중 폭격", particle_cannon: "소 도축기 5000", shotgun_soldier: "산탄총", raygun: "정의의 들소", shovel: "야전삽" },
@@ -42,6 +44,8 @@ const Crosshairs = {
   async load() {
     if (this.store || !S.settings.tf2_path) return;
     try { this.store = await invoke("crosshairs"); } catch { this.store = { list: [], enabled: false, default: null, weapons: {} }; }
+    this.store.keys ??= { apply: "F8", next: "F9" };
+    this.taken = await invoke("keys_taken").catch(() => ({})) ?? {};
     this.saved = JSON.stringify(this.store);
   },
   url(c) {
@@ -180,11 +184,11 @@ const Crosshairs = {
     const done = ask({ title: "프리셋에서 시작하기", text: "고르면 새 크로스헤어로 추가됩니다. 색과 모양은 마음대로 고칠 수 있습니다.", cancel: "닫기" });
     list.classList.add("grid");
     list.append(...Object.entries(ART).map(([name, a]) => {
-      const c = el("canvas", { width: 32, height: 32 }); this.drawArt(a, c, 2);
+      const c = el("canvas", { width: 32, height: 32 }); this.drawArt(a, c, a.size ?? 2);
       return el("button", { className: "preset", onclick: () => {
         d.close();
         this.create(name); this.px.getContext("2d").clearRect(0, 0, this.n, this.n);
-        this.drawArt(a, this.px, 2); this.ink = a.color;
+        this.drawArt(a, this.px, a.size ?? 2); this.ink = a.color;
         this.cur.spec = JSON.stringify({ ...SHAPE, mode: "pixels" });
         this.commit(); this.render();
       } }, c, name);
@@ -296,6 +300,13 @@ const Crosshairs = {
         x.setAttribute("aria-label", `${cls} ${label}`);
         return el("div", { className: "field", style: "margin-top:8px" }, el("span", { textContent: label }), x);
       })]));
+    const key = (k, label) => {
+      const x = el("select", { onchange: (e) => { st.keys[k] = e.target.value; this.render(); } }, el("option", { value: "", textContent: "쓰지 않음" }), ...KEYS.map((v) => el("option", { value: v, textContent: v + (this.taken[v] ? " (사용 중)" : "") })));
+      x.value = st.keys[k]; x.setAttribute("aria-label", label);
+      const used = st.keys[k] && this.taken[st.keys[k]];
+      return el("div", { className: "field" }, el("span", { textContent: label }), x,
+        used ? el("p", { className: "notice small", style: "margin:6px 0 0", textContent: `TF2에서 이 키는 "${used}"에 쓰이고 있습니다. 그대로 저장하면 그 기능 대신 쓰입니다.` }) : null);
+    };
     const side = el("div", { className: "side" }, name, ...form,
       el("p", { className: "dim small", style: "margin-top:16px", textContent: "한 칸이 게임 화면의 한 픽셀입니다. 휠로 확대하고, 오른쪽 버튼으로 끌어 옮깁니다. 확대해도 게임에서의 크기는 그대로입니다." }),
       el("button", { className: "quiet wide", textContent: "복제하기", onclick: () => this.copy() }),
@@ -309,6 +320,9 @@ const Crosshairs = {
       el("h2", { textContent: "게임에 적용", style: "margin-top:26px" }),
       el("div", { className: "line", style: "margin-top:8px" }, el("b", { textContent: "내 크로스헤어 쓰기" }), on),
       el("div", { className: "field" }, el("span", { textContent: "모든 무기" }), main), per,
+      el("h2", { textContent: "게임 중에 바꾸기", style: "margin-top:26px" }),
+      el("p", { className: "dim small", textContent: "게임을 켜둔 채 저장하고, 게임에서 단축키를 누르면 바로 바뀝니다. 이때는 모든 무기에 같은 크로스헤어가 나옵니다." }),
+      key("apply", "방금 저장한 걸로 바꾸기"), key("next", "다음 크로스헤어로 넘기기"),
       el("p", { className: "dim small", style: "margin-top:14px", textContent: "SANDVICH의 플레이 버튼으로 켜야 색과 크기가 맞습니다. 허드에 들어 있던 크로스헤어는 겹치지 않게 끕니다." }));
     $("#cross-view").replaceChildren(mine, board, side);
     side.scrollTop = scroll;
@@ -331,9 +345,9 @@ const Crosshairs = {
   async save() {
     if (S.busy || (!S.settings.folder_permission && !(await askPermission()))) return;
     S.busy = true; this.render();
-    const r = await run(() => invoke("crosshairs_save", { store: this.store }));
+    const r = await run(() => invoke("crosshairs_save", { store: this.store, focus: this.cur?.id ?? null }));
     S.busy = false;
-    if (r) { this.saved = JSON.stringify(this.store); await savedNotice(r); }
+    if (r) { this.saved = JSON.stringify(this.store); await savedNotice(r, r.live && `저장했습니다. 게임에서 ${this.store.keys.apply} 키를 누르면 바뀝니다`); }
     this.render();
   },
 };

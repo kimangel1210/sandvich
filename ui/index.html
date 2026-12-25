@@ -71,7 +71,7 @@
     </div>
     <div class="row">
       <div><b>업데이트</b><p id="update-info" class="dim">앱을 켤 때마다 새 버전이 있는지 확인합니다.</p></div>
-      <button id="update-check" class="quiet">지금 확인</button>
+      <div class="buttons"><button id="changelog" class="quiet">패치 내역</button><button id="update-check" class="quiet">지금 확인</button></div>
     </div>
     <p class="dim small">허드 정보와 파일은 tf2huds.dev에서 가져옵니다. SANDVICH는 Valve나 tf2huds.dev가 만든 앱이 아닙니다.</p>
   </section>
@@ -94,7 +94,7 @@
 
 <div id="rainbow" aria-hidden="true"></div>
 <div id="shade" data-tauri-drag-region hidden></div>
-<dialog id="dialog" aria-modal="true"><h2></h2><p></p><div class="choices"></div><div class="buttons"></div></dialog>
+<dialog id="dialog" aria-modal="true"><h2></h2><p></p><div class="notes"></div><div class="choices"></div><div class="buttons"></div></dialog>
 <script src="app.js"></script>
 <script src="editor.js"></script>
 <script src="crosshair.js"></script>

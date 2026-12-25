@@ -8,7 +8,7 @@ function fake(scene) {
     get_state: () => ({ version: "1.0.0", tf2_path: "C:\\TF2", folder_permission: true }), catalog: () => ({ huds: [], stale: false }), custom_list: () => [],
     edit_scene: () => structuredClone(scene), system_fonts: () => [["Arial", 0.87], ["Impact", 0.82]], crosshairs: () => structuredClone(st.store),
     edit_save: ({ tweaks }) => { scene.tweaks = tweaks; return { applied: st.applied, warnings: [] }; },
-    crosshairs_save: ({ store }) => { st.store = store; return { applied: st.applied, warnings: [] }; },
+    crosshairs_save: ({ store }) => { st.store = store; return { applied: st.applied, live: !!st.live, warnings: [] }; }, keys_taken: () => ({ F9: "say hi" }), changelog: () => [],
     crosshairs_find: () => { const c = document.createElement("canvas"); c.width = c.height = 64; c.getContext("2d").putImageData(new ImageData(Uint8ClampedArray.from(atob(px), (x) => x.charCodeAt(0)), 64, 64), 0, 0); return [{ name: "crosshair5", source: "cfg/scout.cfg", image: c.toDataURL() }]; },
   };
   window.__TAURI__ = { core: { invoke: async (c, a) => { st.calls.push([c, a]); return cmd[c]?.(structuredClone(a ?? {})); } }, event: { listen: async () => {} }, window: { getCurrentWindow: () => ({ isMaximized: async () => false }) } };
@@ -121,6 +121,16 @@ function fake(scene) {
   const store = (await last("crosshairs_save")).store;
   assert.deepEqual([store.enabled, store.default, Object.keys(store.weapons)], [true, store.list[0].id, ["tf_weapon_knife"]]);
   assert(store.list.every((c) => atob(c.rgba).length === 16384));
+  // 게임 중: 저장하면 누를 키를 알려주고, 이미 쓰는 키는 경고한다
+  await p.getByText('"say hi"').waitFor();
+  await p.getByLabel("다음 크로스헤어로 넘기기").selectOption("F11");
+  assert.equal(await p.getByText('"say hi"').count(), 0);
+  await p.evaluate(() => { fake.live = true; });
+  await p.locator("#edit-save").click();
+  await p.waitForFunction(() => document.querySelector("#status").textContent.includes("F8 키를 누르면"));
+  const sent2 = await last("crosshairs_save");
+  assert.deepEqual([sent2.store.keys, sent2.focus === sent2.store.list[1].id], [{ apply: "F8", next: "F11" }, true]);
+  await p.locator(".side").evaluate((e) => { document.querySelector("#per-weapon").open = false; e.scrollTop = 9999; }); await snap("cross-keys");
   await p.locator("#edit-mode button", { hasText: "배치" }).click();
   assert.equal(await p.locator("#stage > img").count(), 1); // 배치 화면 가운데에 크로스헤어가 보인다
   await p.setViewportSize({ width: 940, height: 600 }); await snap("edit-small");

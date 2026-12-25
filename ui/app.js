@@ -23,13 +23,15 @@ const newest = (id) => {
 const hasUpdate = (id) => !!(installed(id) && S.details.get(id)?.download && !newest(id));
 
 /* ---------- 대화상자 ---------- */
-function ask({ title, text = "", choices = [], ok = null, cancel = "취소" }) {
+function ask({ title, text = "", choices = [], notes = [], ok = null, cancel = "취소" }) {
   return new Promise((done) => {
     const d = $("#dialog");
     let answer = null;
     const close = (v) => { answer = v; d.close(); };
     d.querySelector("h2").textContent = title;
     d.querySelector("p").textContent = text;
+    d.querySelector(".notes").replaceChildren(...notes.flatMap((c) => [
+      el("h3", {}, `v${c.version}`, el("small", { textContent: c.date ?? "" })), el("ul", {}, ...c.items.map((i) => el("li", { textContent: i })))]));
     d.querySelector(".choices").replaceChildren(
       ...choices.map((c) => el("button", { textContent: c, onclick: () => close(c) })));
     d.querySelector(".buttons").replaceChildren(
@@ -357,11 +359,22 @@ async function checkApp(manual) {
 async function installApp() {
   if (S.busy || !S.update) return;
   const unsaved = Editor.scene && Editor.dirty() ? "\n\n편집 탭에 저장하지 않은 수정이 있습니다. 업데이트하면 사라집니다." : "";
-  if (!(await ask({ title: `v${S.update.version}으로 업데이트할까요?`, text: `새 버전을 받고 SANDVICH를 다시 켭니다. 허드와 설정은 그대로 남습니다.${unsaved}`, ok: "업데이트", cancel: "나중에" }))) return;
+  if (!(await ask({ title: `v${S.update.version}으로 업데이트할까요?`, text: `새 버전을 받고 SANDVICH를 다시 켭니다. 허드와 설정은 그대로 남습니다.${unsaved}`, notes: S.update.changes ?? [], ok: "업데이트", cancel: "나중에" }))) return;
   S.busy = true; S.updating = true; S.progress = { step: "prepare" }; render();
   await run(() => invoke("update_install"));
   S.busy = false; S.updating = false; S.progress = null; render();
 }
+async function showChanges(title, pick = (all) => all) {
+  const notes = pick((await run(() => invoke("changelog"))) ?? []);
+  if (notes.length) await ask({ title, notes, ok: "확인", cancel: null });
+}
+/** 업데이트하고 처음 켰을 때 한 번, 지난번에 쓰던 버전 뒤로 바뀐 것을 보여준다. */
+async function whatsNew() {
+  const now = S.settings.version, last = localStorage.getItem("version");
+  localStorage.setItem("version", now);
+  if (last && last !== now) await showChanges("업데이트했습니다", (all) => { const i = all.findIndex((c) => c.version === last); return i < 0 ? all.slice(0, 1) : all.slice(0, i); });
+}
+$("#changelog").onclick = () => showChanges("패치 내역");
 $("#update").onclick = installApp;
 $("#update-check").onclick = () => (S.update ? installApp() : checkApp(true));
 
@@ -406,5 +419,6 @@ window.addEventListener("input", (e) => {
   await loadCatalog(false);
   if (S.selected) loadDetail(S.selected);
   if (S.settings.tf2_path && !S.settings.folder_permission) await askPermission();
+  await whatsNew();
   checkUpdates();
 })();
