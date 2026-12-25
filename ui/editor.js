@@ -144,7 +144,7 @@ const Editor = {
     }
     const x = Crosshairs.current();
     if (x) {
-      const n = 64 / 1080 * 480 * u, img = el("img", { src: x, alt: "", className: "part" });
+      const n = x.side / Math.max(600, Math.min(screen.width, screen.height) * devicePixelRatio) * 480 * u, img = el("img", { src: x.url, alt: "", className: "part" });
       Object.assign(img.style, { width: `${n}px`, height: `${n}px`, left: `calc(50% - ${n / 2}px)`, top: `calc(50% - ${n / 2}px)` });
       stage.append(img);
     }

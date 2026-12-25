@@ -73,6 +73,40 @@ function fake(scene) {
   await p.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
   assert.equal(await alpha(), n0 + 4); // 상하좌우 대칭으로 네 점
   await p.keyboard.press("Control+z"); assert.equal(await alpha(), n0);
+  // 확대해도 누른 칸에 찍힌다. 확대는 보기만 바꾼다.
+  await p.getByRole("button", { name: "좌우 대칭" }).click(); await p.getByRole("button", { name: "상하 대칭" }).click();
+  await p.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.25);
+  for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -100);
+  await p.waitForFunction(() => Crosshairs.zoom > 3.5);
+  const cell = await p.evaluate(() => [Math.floor(Crosshairs.vx + (0.5 * 64) / Crosshairs.zoom), Math.floor(Crosshairs.vy + (0.5 * 64) / Crosshairs.zoom)]);
+  const b2 = await p.locator("#xcanvas").boundingBox();
+  await p.mouse.click(b2.x + b2.width / 2 + 1, b2.y + b2.height / 2 + 1);
+  assert.equal(await alpha(), n0 + 1);
+  assert.equal(await p.evaluate(([x, y]) => Crosshairs.px.getContext("2d").getImageData(x, y, 1, 1).data[3], cell), 255);
+  await snap("cross-zoom");
+  await p.mouse.move(b2.x + 50, b2.y + 50); await p.mouse.down({ button: "right" }); await p.mouse.move(b2.x + 90, b2.y + 80); await p.mouse.up({ button: "right" });
+  assert.equal(await alpha(), n0 + 1); // 오른쪽 버튼은 그리지 않고 옮긴다
+  // 캔버스를 키워도 그림은 그대로 남고, 되돌릴 수 있다
+  const count = () => p.evaluate(() => { const n = Crosshairs.n, d = Crosshairs.px.getContext("2d").getImageData(0, 0, n, n).data; let c = 0; for (let i = 3; i < d.length; i += 4) c += d[i] > 0; return [n, c]; });
+  await p.getByRole("button", { name: "128", exact: true }).click(); assert.deepEqual(await count(), [128, n0 + 1]);
+  await p.keyboard.press("Control+z"); assert.deepEqual(await count(), [64, n0 + 1]);
+  // 프리셋: 가운데에 놓이고, 물들여도 외곽선은 남는다
+  await p.getByRole("button", { name: "프리셋" }).click(); await snap("cross-presets");
+  await p.getByRole("button", { name: "하트", exact: true }).click();
+  const heart = await p.evaluate(() => { const d = Crosshairs.px.getContext("2d").getImageData(0, 0, 64, 64).data; let l = 64, r = 0, t = 64, b = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (d[(y * 64 + x) * 4 + 3]) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return [l + r, t + b]; });
+  assert.deepEqual(heart, [63, 63]);
+  await p.getByRole("button", { name: "펜 색으로 물들이기" }).click();
+  assert(await p.evaluate(() => { const d = Crosshairs.px.getContext("2d").getImageData(0, 0, 64, 64).data; let black = 0; for (let i = 0; i < d.length; i += 4) black += d[i + 3] && !d[i] && !d[i + 1] && !d[i + 2]; return black > 20; }));
+  await snap("cross-heart");
+  // 작게·크게를 반복해도 흐려지지 않고, 제자리로 오면 처음과 똑같다
+  const art = () => p.evaluate(() => Crosshairs.cur.rgba), first = await art();
+  const press = async (n, k) => { for (let i = 0; i < k; i++) await p.getByRole("button", { name: n, exact: true }).click(); };
+  await press("작게", 6); await press("크게", 14); await press("작게", 3);
+  assert.notEqual(await art(), first);
+  assert(await p.evaluate(() => { const d = Crosshairs.px.getContext("2d").getImageData(0, 0, 64, 64).data; for (let i = 3; i < d.length; i += 4) if (d[i] && d[i] < 255) return false; return true; }));
+  await press("작게", 5); assert.equal(await art(), first);
+  await p.getByRole("button", { name: "이 크로스헤어 삭제" }).click(); await p.locator("dialog").getByRole("button", { name: "삭제" }).click();
+  await p.locator(".xh").first().click();
   await p.getByRole("button", { name: "불러오기", exact: true }).click();
   await p.locator("dialog .xh").click();
   await p.waitForFunction(() => Crosshairs.store.list.length === 2);

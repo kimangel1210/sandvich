@@ -16,7 +16,8 @@ use std::{
 
 pub const PACK: &str = "sandvich_crosshairs";
 pub const CFG: &str = "sandvich_crosshair";
-const SIDE: usize = 64;
+/// 그릴 수 있는 캔버스 한 변. 텍스처라서 2의 거듭제곱이어야 한다.
+const SIDES: [usize; 3] = [32, 64, 128];
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash)]
 pub struct Crosshair {
@@ -24,8 +25,15 @@ pub struct Crosshair {
     pub name: String,
     /// 화면이 다시 편집할 때 쓰는 값. 여기서는 해석하지 않는다.
     pub spec: String,
-    /// 64×64 RGBA, base64
+    /// 정사각형 RGBA, base64
     pub rgba: String,
+}
+impl Crosshair {
+    fn image(&self) -> Option<Image> {
+        let rgba = STANDARD.decode(&self.rgba).ok()?;
+        let side = SIDES.into_iter().find(|s| s * s * 4 == rgba.len())?;
+        Some(Image { w: side, h: side, rgba })
+    }
 }
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Hash)]
 #[serde(default)]
@@ -56,7 +64,7 @@ pub fn active(tf2: &Tf2) -> bool {
 pub fn save(tf2: &Tf2, s: &Store) -> Result<()> {
     let id_ok = |i: &str| !i.is_empty() && i.len() < 40 && i.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
     for c in &s.list {
-        if !id_ok(&c.id) || STANDARD.decode(&c.rgba).map(|b| b.len()).ok() != Some(SIDE * SIDE * 4) {
+        if !id_ok(&c.id) || c.image().is_none() {
             return Err(Error::new("bad_value", "크로스헤어 데이터가 올바르지 않습니다."));
         }
     }
@@ -88,8 +96,8 @@ pub fn sync(tf2: &Tf2) -> Result<()> {
         let Some(weapon) = name.strip_prefix("scripts/").and_then(|n| n.strip_suffix(".ctx").or(n.strip_suffix(".txt"))) else { continue };
         let Some(id) = weapon.starts_with("tf_weapon_").then(|| s.weapons.get(weapon).or(s.default.as_ref())).flatten() else { continue };
         let Some(text) = vpk.as_ref().and_then(|v| v.read(name)).and_then(|b| script(b, name.ends_with(".ctx"))) else { continue };
-        if s.list.iter().any(|c| c.id == *id) {
-            scripts.push((weapon.to_string(), with_crosshair(&text, id)));
+        if let Some(img) = s.list.iter().find(|c| c.id == *id).and_then(|c| c.image()) {
+            scripts.push((weapon.to_string(), with_crosshair(&text, id, img.w)));
         }
     }
     if scripts.is_empty() {
@@ -108,17 +116,18 @@ pub fn sync(tf2: &Tf2) -> Result<()> {
         fs::write(build.join("scripts").join(w + ".txt"), t)?;
     }
     for c in &s.list {
-        let rgba = STANDARD.decode(&c.rgba).map_err(|_| Error::new("bad_value", "크로스헤어 데이터가 손상되었습니다."))?;
-        fs::write(art.join(format!("{}.vtf", c.id)), assets::encode_vtf(&Image { w: SIDE, h: SIDE, rgba }))?;
+        let img = c.image().ok_or_else(|| Error::new("bad_value", "크로스헤어 데이터가 손상되었습니다."))?;
+        fs::write(art.join(format!("{}.vtf", c.id)), assets::encode_vtf(&img))?;
         fs::write(
             art.join(format!("{}.vmt", c.id)),
             format!("\"UnlitGeneric\"\r\n{{\r\n\t\"$basetexture\" \"vgui/replay/thumbnails/sandvich/{}\"\r\n\t\"$translucent\" \"1\"\r\n\t\"$vertexcolor\" \"1\"\r\n\t\"$vertexalpha\" \"1\"\r\n\t\"$ignorez\" \"1\"\r\n}}\r\n", c.id),
         )?;
     }
-    // 게임의 색과 모양 설정이 그림을 덮지 않게 한다.
+    // 게임의 색과 모양 설정이 그림을 덮지 않게 한다. 크기는 32가 원래 크기라
+    // 그림 한 칸이 화면 한 픽셀이 된다.
     fs::write(
         build.join("cfg").join(format!("{CFG}.cfg")),
-        "crosshair 1\r\ncl_crosshair_file \"\"\r\ncl_crosshair_scale 64\r\ncl_crosshair_red 255\r\ncl_crosshair_green 255\r\ncl_crosshair_blue 255\r\n",
+        "crosshair 1\r\ncl_crosshair_file \"\"\r\ncl_crosshair_scale 32\r\ncl_crosshair_red 255\r\ncl_crosshair_green 255\r\ncl_crosshair_blue 255\r\n",
     )?;
     fs::write(build.join("sandvich.txt"), hash)?;
     if dir.exists() {
@@ -134,11 +143,11 @@ fn script(b: Vec<u8>, encrypted: bool) -> Option<String> {
     t.to_lowercase().contains("weapondata").then_some(t)
 }
 
-pub fn with_crosshair(text: &str, id: &str) -> String {
+pub fn with_crosshair(text: &str, id: &str, side: usize) -> String {
     let (mut top, _) = kv::parse(text);
     let mut c = Block::default();
     c.set("file", format!("vgui/replay/thumbnails/sandvich/{id}"));
-    for (k, v) in [("x", 0), ("y", 0), ("width", SIDE), ("height", SIDE)] {
+    for (k, v) in [("x", 0), ("y", 0), ("width", side), ("height", side)] {
         c.set(k, v.to_string());
     }
     *top.block_mut("WeaponData").block_mut("TextureData").block_mut("crosshair") = c;
