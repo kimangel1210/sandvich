@@ -36,7 +36,9 @@ function fake({ huds, detail, log }) {
         await new Promise((d) => setTimeout(d, st.slow ?? 0));
         for (const i of st.items) if (i.is_hud) i.enabled = false;
         const id = r.target.id;
-        st.items.unshift({ id: "on/" + id, name: id, is_hud: true, enabled: true, bytes: 5e6, outdated: false, marker: { hud_id: id, hud_name: id, download_id: st.version ?? "v2", installed_at: Date.now() } });
+        const have = st.items.find((i) => i.marker?.hud_id === id);
+        if (have) have.enabled = true;
+        else st.items.unshift({ id: "on/" + id, name: id, is_hud: true, enabled: true, bytes: 5e6, outdated: false, marker: { hud_id: id, hud_name: id, download_id: st.version ?? "v2", installed_at: Date.now() } });
       }
       return { kind: r.launch ? "launched" : "applied" };
     },
@@ -89,6 +91,18 @@ const log = JSON.parse(fs.readFileSync(path.join(root, "changelog.json")));
   assert.deepEqual((await plays()).map((r) => r.target), [{ kind: "hud", id: "7HUD", update: undefined }].map(({ kind, id }) => ({ kind, id })));
   await p.locator(".card", { hasText: "7HUD" }).locator(".tag", { hasText: "적용됨" }).waitFor();
   await snap("huds");
+
+  // 선택 취소: 고른 카드를 다시 누르거나 빈 곳을 누른다. 두 번 누르기는 그대로 플레이.
+  const picked = () => p.evaluate(() => S.selected);
+  await p.locator(".card", { hasText: "7HUD" }).click(); assert.equal(await picked(), null);
+  await p.waitForTimeout(600);
+  await p.locator(".card", { hasText: "ahud-cc" }).click(); assert.equal(await picked(), "ahud-cc");
+  await p.locator("#count").click(); assert.equal(await picked(), null);
+  await p.getByText("왼쪽에서 허드를 고르면").waitFor();
+  const n = (await plays()).length;
+  await p.locator(".card", { hasText: "7HUD" }).dblclick();
+  await status("요청했습니다");
+  assert.deepEqual([await picked(), (await plays()).length, (await plays()).at(-1).target.id], ["7HUD", n + 1, "7HUD"]);
 
   // 켜진 게임: 묻고, 거절하면 아무것도 바뀌지 않는다. 변형도 고른다.
   await p.evaluate(() => { fake.running = true; fake.slow = 0; fake.variants = ["hud/16x9", "hud/4x3"]; fake.version = "v1"; });

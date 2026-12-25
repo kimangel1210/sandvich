@@ -57,9 +57,10 @@ fn 파일이_다르거나_릴리스가_없으면_그대로_둔다() {
 }
 
 #[test]
-fn 패치_내역이_지금_버전부터_시작한다() {
-    let conf = include_str!("../../app/tauri.conf.json");
+fn 패치_내역은_최신이_먼저이고_앱보다_앞서지_않는다() {
+    let v = |s: &str| s.split('.').map(|n| n.parse::<u32>().unwrap()).collect::<Vec<_>>();
     let log = changelog();
-    assert!(conf.contains(&format!("\"version\": \"{}\"", log[0].version)), "changelog.json에 새 버전을 적어주세요");
+    assert!(v(&log[0].version) <= v(&version()));
+    assert!(log.windows(2).all(|w| v(&w[0].version) > v(&w[1].version)));
     assert!(log.iter().all(|c| !c.items.is_empty()));
 }

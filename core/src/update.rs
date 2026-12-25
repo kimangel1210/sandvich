@@ -25,7 +25,8 @@ pub struct Changes {
 
 /// 앱 버전. 업데이트하면 게임 폴더에 만든 파일도 새로 만들어야 한다.
 pub fn version() -> String {
-    changelog().swap_remove(0).version
+    let conf: serde_json::Value = serde_json::from_str(include_str!("../../app/tauri.conf.json")).expect("tauri.conf.json");
+    conf["version"].as_str().expect("version").into()
 }
 
 /// 앱에 들어 있는 패치 내역

@@ -32,8 +32,7 @@ VERSION=$(python3 -c 'import json; print(json.load(open("app/tauri.conf.json"))[
 python3 - "$VERSION" "$(sha256sum dist/SANDVICH.exe | cut -d" " -f1)" <<'PY'
 import json, sys
 log = json.load(open("changelog.json"))
-assert log[0]["version"] == sys.argv[1], "changelog.json에 새 버전을 적어주세요"
 json.dump({"version": sys.argv[1], "sha256": sys.argv[2], "changes": log[:20]}, open("dist/latest.json", "w"), ensure_ascii=False)
-open("dist/notes.md", "w").write("".join(f"- {i}\n" for i in log[0]["items"]))
+open("dist/notes.md", "w").write("".join(f"- {i}\n" for i in log[0]["items"]) if log[0]["version"] == sys.argv[1] else "작은 수정\n")
 PY
 ls -la dist

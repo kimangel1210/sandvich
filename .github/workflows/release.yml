@@ -22,6 +22,15 @@ jobs:
           grep -qx "version = \"$V\"" app/Cargo.toml || { echo "::error::app/Cargo.toml과 app/tauri.conf.json의 버전이 다릅니다"; exit 1; }
           echo "v=$V" >> "$GITHUB_OUTPUT"
           if gh release view "v$V" >/dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      # 라이브러리를 매번 다시 빌드하지 않는다
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: build-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            build-${{ runner.os }}-
       - name: 테스트
         run: cargo test --locked -p sandvich-core
       - name: 빌드 도구

@@ -181,7 +181,7 @@ function renderGrid() {
     gridKey = key;
     $("#grid").replaceChildren(...(list.length ? list.map((h) => {
       const b = badge(h);
-      const card = el("button", { className: "card", onclick: () => select(h.id), ondblclick: () => play({ kind: "hud", id: h.id }) },
+      const card = el("button", { className: "card", onclick: (e) => { if (e.detail < 2) select(S.selected === h.id ? null : h.id); }, ondblclick: () => { select(h.id); play({ kind: "hud", id: h.id }); } },
         shot(h.cover, h.name),
         el("div", { className: "meta" }, el("b", { textContent: h.name }), el("small", { textContent: h.author })),
         b && el("span", { className: `tag ${b[1]}`, textContent: b[0] }));
@@ -301,7 +301,9 @@ function render() {
 }
 
 /* ---------- 조작 ---------- */
-function select(id) { S.selected = id; S.flash = null; render(); loadDetail(id); }
+function select(id) { S.selected = id; S.flash = null; render(); if (id) loadDetail(id); }
+// 카드가 아닌 빈 곳을 누르면 선택을 취소한다.
+$(".browse").addEventListener("click", (e) => { if (S.selected && !e.target.closest(".card, button, input")) select(null); });
 function tab(name) {
   for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", b.dataset.tab === name);
   for (const s of document.querySelectorAll("main>section")) s.hidden = s.id !== name;
