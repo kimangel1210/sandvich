@@ -1,6 +1,6 @@
 "use strict";
 /* 크로스헤어 만들기. 결과는 정사각형 그림이고, 한 칸이 게임 화면의 한 픽셀이 된다. */
-const SIZES = [32, 64, 128];
+const SIZES = [32, 64, 128, 256];
 const sideOf = (rgba) => Math.sqrt(atob(rgba).length / 4) || 64;
 const SHAPE = { dot: true, cross: true, circle: false, length: 8, gap: 4, thickness: 2, radius: 12, dotSize: 2, outline: 1, rotate: 0, color: "#4dff88", outlineColor: "#000000" };
 const PRESETS = { "점": { cross: false, circle: false, dot: true, dotSize: 4 }, "십자": { cross: true, circle: false, dot: false }, "원": { cross: false, circle: true, dot: false }, "십자+점": { cross: true, circle: false, dot: true } };
@@ -182,6 +182,7 @@ const Crosshairs = {
     const d = $("#dialog"), list = d.querySelector(".choices");
     const done = ask({ title: "프리셋에서 시작하기", text: "고르면 새 크로스헤어로 추가됩니다. 색과 모양은 마음대로 고칠 수 있습니다.", cancel: "닫기" });
     list.classList.add("grid");
+    list.append(...Object.entries(PRESET_IMAGES).map(([name, p]) => el("button", { className: "preset", onclick: async () => { d.close(); await this.bring(p.url, name); } }, el("img", { src: p.url, alt: "" }), name)));
     list.append(...Object.entries(ART).map(([name, a]) => {
       const c = el("canvas", { width: 32, height: 32 }); this.drawArt(a, c, a.size ?? 2);
       return el("button", { className: "preset", onclick: () => {
@@ -310,8 +311,9 @@ const Crosshairs = {
     const tips = [k.apply && `${k.apply}: 방금 저장한 걸로`, k.next && `${k.next}: 다음 것으로`].filter(Boolean).join(", ");
     const side = el("div", { className: "side" },
       el("div", { className: "title" }, name, btn("복제", () => this.copy()), btn("삭제", async () => {
-        if (!(await ask({ title: `${this.cur.name}을(를) 삭제할까요?`, text: "저장을 누르면 완전히 지워집니다.", ok: "삭제" }))) return;
-        const id = this.cur.id; st.list = st.list.filter((c) => c.id !== id);
+        const { id, name } = this.cur;
+        if (!(await ask({ title: `${name}을(를) 삭제할까요?`, text: "저장을 누르면 완전히 지워집니다.", ok: "삭제" }))) return;
+        st.list = st.list.filter((c) => c.id !== id);
         for (const w of Object.keys(st.weapons)) if (st.weapons[w] === id) delete st.weapons[w];
         if (st.default === id) { st.default = null; st.enabled = Object.keys(st.weapons).length > 0; }
         this.cur = null; this.open();

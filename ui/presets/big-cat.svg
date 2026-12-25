@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+ <radialGradient id="fur" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#ffc56b"/><stop offset=".6" stop-color="#f79a34"/><stop offset="1" stop-color="#cf6a14"/></radialGradient>
+ <radialGradient id="eye" cx=".45" cy=".35" r=".7"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#f4f7ef"/><stop offset="1" stop-color="#b9c4ad"/></radialGradient>
+ <radialGradient id="iris" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#d9ff6a"/><stop offset="1" stop-color="#4fae3b"/></radialGradient>
+ <linearGradient id="ear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3b8"/><stop offset="1" stop-color="#e8707f"/></linearGradient>
+ <linearGradient id="muz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#ecd6b8"/></linearGradient>
+ <clipPath id="in"><ellipse cx="64" cy="66" rx="15.500" ry="19"/></clipPath>
+ <mask id="hole"><rect width="128" height="128" fill="#fff"/><ellipse cx="64" cy="66" rx="15.500" ry="19" fill="#000"/></mask>
+</defs>
+<g stroke="#2a1408" stroke-width="2.600" stroke-linejoin="round" stroke-linecap="round" mask="url(#hole)">
+ <!-- 귀: 한쪽은 접혔다 -->
+ <path d="M16 46 C12 26 11 12 15 4 C27 8 38 16 45 25z" fill="url(#fur)"/><path d="M20 34 C18 22 18 15 19.500 11 C27 14 32 18 36 23z" fill="url(#ear)" stroke="none"/>
+ <path d="M83 25 C92 15 101 10 110 8 C117 14 118 30 113 46z" fill="url(#fur)"/><path d="M98 12 C108 9 118 14 122 27 C113 26 104 25 97 21z" fill="#e98322"/>
+ <!-- 넓적한 얼굴 -->
+ <path d="M64 17 C88 17 108 28 115 48 C122 58 126 76 120 92 C112 114 90 124 64 124 C38 124 16 114 8 92 C2 76 6 58 13 48 C20 28 40 17 64 17z" fill="url(#fur)"/>
+ <!-- 줄무늬 -->
+ <g fill="none" stroke="#a9510c" stroke-width="4.200"><path d="M64 19v10M54 20.500l2 8M74 20.500l-2 8M10 66l10 2M9 76l10 0M118 66l-10 2M119 76l-10 0"/></g>
+ <!-- 주둥이와 볼 -->
+ <path d="M64 42 C76 42 84 50 92 54 C106 62 108 84 98 96 C90 106 78 110 64 110 C50 110 38 106 30 96 C20 84 22 62 36 54 C44 50 52 42 64 42z" fill="url(#muz)" stroke-width="1.800" stroke="#c98d4d"/>
+ <ellipse cx="25" cy="70" rx="7" ry="4.500" fill="#ff8f8f" opacity=".65" stroke="none"/><ellipse cx="103" cy="70" rx="7" ry="4.500" fill="#ff8f8f" opacity=".65" stroke="none"/>
+ <!-- 짝짝이 눈: 둘 다 조준점을 노려본다 -->
+ <circle cx="40" cy="40" r="15.500" fill="url(#eye)"/><circle cx="87" cy="38" r="12.500" fill="url(#eye)"/>
+ <circle cx="47" cy="45" r="7.200" fill="url(#iris)" stroke-width="1.500"/><circle cx="48.500" cy="46.500" r="4.200" fill="#120a06" stroke="none"/><circle cx="46" cy="43" r="1.800" fill="#fff" stroke="none"/>
+ <circle cx="81" cy="42.500" r="6" fill="url(#iris)" stroke-width="1.500"/><circle cx="79.500" cy="44" r="2.200" fill="#120a06" stroke="none"/><circle cx="82.500" cy="40.500" r="1.400" fill="#fff" stroke="none"/>
+ <path d="M23 21 q12 -7 23 -1M78 19 q10 -3 19 6" fill="none" stroke="#7a3506" stroke-width="3.600"/>
+</g>
+<!-- 벌린 입: 가운데는 뚫려 있다 -->
+<g stroke="#2a1408" stroke-linejoin="round" stroke-linecap="round">
+ <g clip-path="url(#in)"><path d="M52 90 C51 76 57 74.500 64 78 C71 74.500 77 76 76 90z" fill="#ff6f8b" stroke-width="1.500"/><path d="M64 79v7" stroke="#d94a68" stroke-width="1.500"/></g>
+ <path d="M54 50 l3.200 8.500 l4 -10.300z M74 50 l-3.200 8.500 l-4 -10.300z" fill="#fff" stroke-width="1.300"/>
+ <ellipse cx="64" cy="66" rx="16" ry="19.500" fill="none" stroke-width="3"/>
+ <path d="M57.500 40.500 q6.500 -3.500 13 0 q-1 6 -6.500 7 q-5.500 -1 -6.500 -7z" fill="#ff7d92" stroke-width="1.800"/><path d="M60.500 41.500 q2 -1 4 -.6" stroke="#ffd3da" fill="none" stroke-width="1.400"/>
+</g>
+<!-- 수염 -->
+<g fill="none" stroke="#fff" stroke-width="1.700" stroke-linecap="round"><path d="M36 74 L3 66M36 79 L2 82M37 84 L6 97M92 74 L125 66M92 79 L126 82M91 84 L122 97"/></g>
+<!-- 턱을 받친 앞발 -->
+<g stroke="#2a1408" stroke-width="2.400" stroke-linecap="round"><path d="M19 125 C15 108 22 97 33 97 C44 97 49 107 45 125z" fill="#ffb95c"/><path d="M83 125 C79 107 84 97 95 97 C106 97 113 108 109 125z" fill="#ffb95c"/><path d="M28 98v8M36 98v8M91 98v8M100 98v8" stroke-width="2"/></g>
+<!-- 침 한 방울 -->
+<path d="M84 82 q4.500 7 0 9.500 q-4.500 -2.500 0 -9.500z" fill="#8fdcff" stroke="#2a6f96" stroke-width="1"/>
+<!-- 조준점 -->
+<circle cx="64" cy="64" r="2.600" fill="#000"/><circle cx="64" cy="64" r="1.500" fill="#4dff88"/>
+</svg>

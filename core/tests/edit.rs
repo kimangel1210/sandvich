@@ -114,7 +114,7 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
         ("vtf", "materials/vgui/crosshairs", "crosshair5", &art),
     ])).unwrap();
     put(d.path(), &[("tf/cfg/scout.cfg", "bind x y; cl_crosshair_file \"crosshair5\" // c\ncl_crosshair_red 100\n")]);
-    let big = vec![200u8; 128 * 128 * 4];
+    let big = vec![200u8; 256 * 256 * 4];
     let c = |id: &str| crosshair::Crosshair { id: id.into(), name: id.into(), spec: "{}".into(), rgba: STANDARD.encode(&red) };
     let mut s = crosshair::Store { list: vec![c("a"), crosshair::Crosshair { rgba: STANDARD.encode(&big), ..c("b") }], enabled: true, default: Some("a".into()), weapons: [("tf_weapon_knife".to_string(), "b".to_string())].into(), keys: Default::default() };
     put(d.path(), &[("tf/cfg/config.cfg", "bind \"F7\" \"exec sandvich_live\"\nbind \"F5\" \"screenshot\"\n")]);
@@ -124,7 +124,7 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     let script = |w: &str| fs::read_to_string(pack.join(format!("scripts/{w}.txt"))).unwrap();
     assert!(!script("tf_weapon_shotgun_pyro").to_lowercase().contains("crosshair") && script("tf_weapon_shotgun_pyro").contains("\"weapon\"") && script("tf_weapon_knife").contains("sandvich/sandvich_b_"));
     assert!(script("tf_weapon_knife").contains("\"damage\"\t\"90\"") && !script("tf_weapon_knife").contains("sprites/crosshairs"));
-    assert!(script("tf_weapon_knife").contains("\"width\"\t\"128\""));
+    assert!(script("tf_weapon_knife").contains("\"width\"\t\"256\""));
     let cfg = |n: &str| fs::read_to_string(pack.join(format!("cfg/{n}.cfg"))).unwrap();
     let main = cfg("sandvich_crosshair");
     assert!(main.contains("bind F8 \"exec sandvich_live\"") && main.contains("bind F9 \"sandvich_next\"") && main.contains("unbind F7") && !main.contains("F5"), "{main}");

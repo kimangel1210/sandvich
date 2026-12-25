@@ -93,6 +93,16 @@ function fake(scene) {
   // 프리셋: 가운데에 놓이고, 물들여도 외곽선은 남는다
   await p.getByRole("button", { name: "프리셋" }).click(); await snap("cross-presets");
   await p.getByRole("button", { name: "하트", exact: true }).click();
+  const heartId = await p.evaluate(() => Crosshairs.cur.id);
+  await p.getByRole("button", { name: "프리셋" }).click(); await p.getByRole("button", { name: "무지 큰 고양이" }).click();
+  await p.waitForFunction(() => Crosshairs.cur.name === "무지 큰 고양이" && Crosshairs.n === 256);
+  // 조준할 입 구멍은 뚫려 있고, 가운데 점만 보인다
+  const px = (x, y) => p.evaluate(([x, y]) => Crosshairs.px.getContext("2d").getImageData(x, y, 1, 1).data[3], [x, y]);
+  assert.deepEqual([await px(128, 128) > 200, await px(128, 116), await px(112, 128), await px(60, 200) > 200], [true, 0, 0, true]);
+  await snap("cross-cat");
+  await p.getByRole("button", { name: "삭제", exact: true }).click(); await p.locator("dialog").getByRole("button", { name: "삭제" }).click();
+  await p.waitForFunction(() => !Crosshairs.store.list.some((c) => c.name === "무지 큰 고양이") && Crosshairs.cur);
+  await p.evaluate((id) => { Crosshairs.pick(Crosshairs.store.list.find((c) => c.id === id)); Crosshairs.render(); }, heartId);
   const heart = await p.evaluate(() => { const d = Crosshairs.px.getContext("2d").getImageData(0, 0, 64, 64).data; let l = 64, r = 0, t = 64, b = 0; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (d[(y * 64 + x) * 4 + 3]) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } return [l + r, t + b]; });
   assert.deepEqual(heart, [63, 63]);
   await p.getByRole("button", { name: "펜 색으로 물들이기" }).click();

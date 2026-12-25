@@ -19,7 +19,7 @@ pub const CFG: &str = "sandvich_crosshair";
 /// 그릴 수 있는 캔버스 한 변. 텍스처라서 2의 거듭제곱이어야 한다.
 /// 있으면 다음 실행 때 게임 기본 크로스헤어를 켠다.
 pub const RESTORE: &str = "restore_crosshair";
-const SIDES: [usize; 3] = [32, 64, 128];
+const SIDES: [usize; 4] = [32, 64, 128, 256];
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash)]
 pub struct Crosshair {

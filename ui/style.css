@@ -187,7 +187,8 @@ input[type=color]{width:46px;height:32px;padding:2px;border:1px solid var(--line
 .zoom{min-width:44px;text-align:center;color:var(--dim);font-weight:700}
 .choices.grid{grid-template-columns:repeat(4,1fr);max-height:min(400px,60vh)}
 .choices .preset{display:grid;justify-items:center;gap:6px;padding:10px 4px;font-size:12px}
-.preset canvas{width:64px;height:64px;image-rendering:pixelated}
+.preset canvas,.preset img{width:64px;height:64px}
+.preset canvas{image-rendering:pixelated}
 #xcanvas{width:min(100%,50vh);aspect-ratio:1;border-radius:8px;touch-action:none;image-rendering:pixelated}
 .tools2{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
 .quiet[aria-pressed=true],.quiet[aria-pressed=true]:hover{background:var(--pink);color:var(--ink)}
