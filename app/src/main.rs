@@ -241,7 +241,7 @@ fn crosshairs_save(app: State<App>, store: crosshair::Store, focus: Option<Strin
     if !saved.applied {
         saved.live = crosshair::live(&tf2, focus.as_deref())?;
         if store.enabled && store.default.is_none() {
-            saved.warnings.push("게임 중에 바꾸려면 '모든 무기'의 크로스헤어를 먼저 정하고 게임을 다시 켜주세요.".into());
+            saved.warnings.push("게임 중에 바꾸려면 '이 크로스헤어 쓰기'를 먼저 누르고 게임을 다시 켜주세요.".into());
         }
     }
     Ok(saved)

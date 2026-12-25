@@ -176,6 +176,14 @@ input[type=color]{width:46px;height:32px;padding:2px;border:1px solid var(--line
 .xh img{flex:none;width:40px;height:40px;border-radius:5px;background:#333a45;image-rendering:pixelated}
 .xh small{display:block;color:var(--dim);font-weight:500}
 .board{display:grid;place-items:center;align-content:center;gap:12px;min-width:0;padding:14px;overflow:auto}
+.title{display:flex;gap:6px}
+.title input{min-width:0;flex:1}
+.title .quiet{padding:8px 10px;font-size:13px;white-space:nowrap}
+.use{width:100%;margin-top:12px;padding:12px;font-size:16px}
+.using{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:6px 6px 6px 14px;border-radius:7px;background:#3b1730;color:var(--pink2)}
+.fold{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.fold summary{cursor:pointer;font-weight:700}
+.fold>p{margin-top:10px}
 .zoom{min-width:44px;text-align:center;color:var(--dim);font-weight:700}
 .choices.grid{grid-template-columns:repeat(4,1fr);max-height:min(400px,60vh)}
 .choices .preset{display:grid;justify-items:center;gap:6px;padding:10px 4px;font-size:12px}

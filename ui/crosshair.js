@@ -69,7 +69,6 @@ const Crosshairs = {
     this.store.list.push(c); this.cur = c; this.undo = []; this.look(1);
     this.px.width = this.px.height = side;
     this.drawShape();
-    this.store.default ??= c.id;
   },
   commit() {
     const N = this.n, d = this.px.getContext("2d").getImageData(0, 0, N, N).data;
@@ -252,17 +251,17 @@ const Crosshairs = {
     const st = this.store, s = this.spec(), dirty = JSON.stringify(st) !== this.saved;
     $("#undo").disabled = !this.undo.length; $("#edit-save").disabled = S.busy || !dirty; $("#edit-save").textContent = dirty ? "저장" : "저장됨";
     const btn = (textContent, onclick, on) => { const b = el("button", { className: "quiet", textContent, onclick }); if (on != null) b.setAttribute("aria-pressed", !!on); return b; };
-    const scroll = document.querySelector(".side")?.scrollTop ?? 0, open = document.querySelector("#per-weapon")?.open;
+    const scroll = document.querySelector(".side")?.scrollTop ?? 0;
 
     const mine = el("div", { className: "mine" }, el("b", { textContent: "내 크로스헤어" }),
-      ...st.list.map((c) => { const b = el("button", { className: "xh", onclick: () => { this.pick(c); this.render(); } }, el("img", { src: this.url(c), alt: "" }), el("span", {}, c.name, c.id === st.default ? el("small", { textContent: "기본" }) : null)); b.setAttribute("aria-pressed", c === this.cur); return b; }),
+      ...st.list.map((c) => { const b = el("button", { className: "xh", onclick: () => { this.pick(c); this.render(); } }, el("img", { src: this.url(c), alt: "" }), el("span", {}, c.name, st.enabled && c.id === st.default ? el("small", { textContent: "쓰는 중" }) : null)); b.setAttribute("aria-pressed", c === this.cur); return b; }),
       el("button", { className: "quiet wide", textContent: "+ 새로 만들기", onclick: () => { this.create(); this.render(); } }),
       el("button", { className: "quiet wide", style: "margin-top:6px", textContent: "프리셋", onclick: () => this.presets() }));
 
     const canvas = el("canvas", { id: "xcanvas", onpointerdown: (e) => this.stroke(e), oncontextmenu: (e) => e.preventDefault() });
     canvas.addEventListener("wheel", (e) => this.wheel(e), { passive: false });
     const zoomBy = (k) => () => { this.look(this.zoom * k); this.board(); };
-    const view = el("div", { className: "tools2" }, el("span", { className: "dim small", textContent: "캔버스" }), ...SIZES.map((n) => btn(`${n}`, () => this.setSide(n), this.n === n)),
+    const view = el("div", { className: "tools2" }, el("span", { className: "dim small", textContent: "캔버스", title: "한 칸이 게임 화면의 한 픽셀입니다. 휠로 확대하고 오른쪽 버튼으로 끌어 옮깁니다." }), ...SIZES.map((n) => btn(`${n}`, () => this.setSide(n), this.n === n)),
       btn("−", zoomBy(0.8)), el("output", { id: "zoom-now", className: "zoom" }), btn("+", zoomBy(1.25)), btn("전체 보기", () => { this.look(1); this.board(); }));
     view.children[4].setAttribute("aria-label", "축소"); view.children[6].setAttribute("aria-label", "확대");
     const board = el("div", { className: "board" },
@@ -289,14 +288,11 @@ const Crosshairs = {
     ];
     const name = el("input", { type: "text", value: this.cur.name, maxLength: 40, oninput: (e) => { this.cur.name = e.target.value || "이름 없음"; this.touch(); } });
     name.setAttribute("aria-label", "이름");
-    const on = el("button", { className: "switch", onclick: () => { st.enabled = !st.enabled; this.render(); } });
-    on.setAttribute("role", "switch"); on.setAttribute("aria-checked", st.enabled); on.setAttribute("aria-label", "게임에 적용");
     const options = (value, empty, set) => { const x = el("select", { onchange: (e) => { set(e.target.value || null); this.render(); } }, el("option", { value: "", textContent: empty }), ...st.list.map((c) => el("option", { value: c.id, textContent: c.name }))); x.value = value ?? ""; return x; };
-    const main = options(st.default, "바꾸지 않음", (v) => { st.default = v; });
-    main.setAttribute("aria-label", "모든 무기 크로스헤어");
-    const per = el("details", { id: "per-weapon", open: !!open, className: "field" }, el("summary", { textContent: `무기별로 다르게 (${Object.keys(st.weapons).length})` }),
+    const fold = (id, title, ...kids) => el("details", { id, className: "fold", open: !!document.querySelector(`#${id}`)?.open }, el("summary", { textContent: title }), ...kids);
+    const per = fold("per-weapon", `무기별로 다르게${Object.keys(st.weapons).length ? ` (${Object.keys(st.weapons).length})` : ""}`,
       ...Object.entries(WEAPONS).flatMap(([cls, ws]) => [el("h3", { textContent: cls }), ...Object.entries(ws).map(([w, label]) => {
-        const id = `tf_weapon_${w}`, x = options(st.weapons[id], "모든 무기와 같게", (v) => { if (v) st.weapons[id] = v; else delete st.weapons[id]; });
+        const id = `tf_weapon_${w}`, x = options(st.weapons[id], "모든 무기와 같게", (v) => { if (v) { st.weapons[id] = v; st.enabled = true; } else delete st.weapons[id]; });
         x.setAttribute("aria-label", `${cls} ${label}`);
         return el("div", { className: "field", style: "margin-top:8px" }, el("span", { textContent: label }), x);
       })]));
@@ -307,23 +303,23 @@ const Crosshairs = {
       return el("div", { className: "field" }, el("span", { textContent: label }), x,
         used ? el("p", { className: "notice small", style: "margin:6px 0 0", textContent: `TF2에서 이 키는 "${used}"에 쓰이고 있습니다. 그대로 저장하면 그 기능 대신 쓰입니다.` }) : null);
     };
-    const side = el("div", { className: "side" }, name, ...form,
-      el("p", { className: "dim small", style: "margin-top:16px", textContent: "한 칸이 게임 화면의 한 픽셀입니다. 휠로 확대하고, 오른쪽 버튼으로 끌어 옮깁니다. 확대해도 게임에서의 크기는 그대로입니다." }),
-      el("button", { className: "quiet wide", textContent: "복제하기", onclick: () => this.copy() }),
-      el("button", { className: "quiet wide", textContent: "이 크로스헤어 삭제", onclick: async () => {
+    const using = st.enabled && st.default === this.cur.id, k = st.keys;
+    const use = using
+      ? el("div", { className: "using" }, el("b", { textContent: "✓ 게임에서 쓰는 중" }), el("button", { className: "delete", textContent: "그만 쓰기", onclick: () => { st.enabled = false; this.save(); } }))
+      : el("button", { className: "primary use", disabled: S.busy, textContent: "이 크로스헤어 쓰기", onclick: () => { st.enabled = true; st.default = this.cur.id; this.save(); } });
+    const tips = [k.apply && `${k.apply}: 방금 저장한 걸로`, k.next && `${k.next}: 다음 것으로`].filter(Boolean).join(", ");
+    const side = el("div", { className: "side" },
+      el("div", { className: "title" }, name, btn("복제", () => this.copy()), btn("삭제", async () => {
         if (!(await ask({ title: `${this.cur.name}을(를) 삭제할까요?`, text: "저장을 누르면 완전히 지워집니다.", ok: "삭제" }))) return;
         const id = this.cur.id; st.list = st.list.filter((c) => c.id !== id);
-        for (const k of Object.keys(st.weapons)) if (st.weapons[k] === id) delete st.weapons[k];
-        if (st.default === id) st.default = st.list[0]?.id ?? null;
+        for (const w of Object.keys(st.weapons)) if (st.weapons[w] === id) delete st.weapons[w];
+        if (st.default === id) { st.default = null; st.enabled = Object.keys(st.weapons).length > 0; }
         this.cur = null; this.open();
-      } }),
-      el("h2", { textContent: "게임에 적용", style: "margin-top:26px" }),
-      el("div", { className: "line", style: "margin-top:8px" }, el("b", { textContent: "내 크로스헤어 쓰기" }), on),
-      el("div", { className: "field" }, el("span", { textContent: "모든 무기" }), main), per,
-      el("h2", { textContent: "게임 중에 바꾸기", style: "margin-top:26px" }),
-      el("p", { className: "dim small", textContent: "게임 중에 저장하고 단축키를 누르면 바로 바뀝니다. 앰배서더처럼 쏠 때 커지는 효과도 그대로입니다. 무기별로 따로 정한 크로스헤어는 바뀌지 않습니다." }),
-      key("apply", "방금 저장한 걸로 바꾸기"), key("next", "다음 크로스헤어로 넘기기"),
-      el("p", { className: "dim small", style: "margin-top:14px", textContent: "SANDVICH의 플레이 버튼으로 켜야 색과 크기가 맞습니다. 허드에 들어 있던 크로스헤어는 겹치지 않게 끕니다." }));
+      })),
+      use,
+      ...form,
+      per,
+      fold("live-keys", "게임 중에 바꾸기", el("p", { className: "dim small", textContent: `저장한 뒤 게임에서 키를 누르면 바로 바뀝니다. ${tips}` }), key("apply", "방금 저장한 걸로 바꾸는 키"), key("next", "다음 것으로 넘기는 키")));
     $("#cross-view").replaceChildren(mine, board, side);
     side.scrollTop = scroll;
     this.board();

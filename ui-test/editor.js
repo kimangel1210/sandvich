@@ -105,13 +105,19 @@ function fake(scene) {
   assert.notEqual(await art(), first);
   assert(await p.evaluate(() => { const d = Crosshairs.px.getContext("2d").getImageData(0, 0, 64, 64).data; for (let i = 3; i < d.length; i += 4) if (d[i] && d[i] < 255) return false; return true; }));
   await press("작게", 5); assert.equal(await art(), first);
-  await p.getByRole("button", { name: "이 크로스헤어 삭제" }).click(); await p.locator("dialog").getByRole("button", { name: "삭제" }).click();
+  await p.getByRole("button", { name: "삭제", exact: true }).click(); await p.locator("dialog").getByRole("button", { name: "삭제" }).click();
   await p.locator(".xh").first().click();
   await p.getByRole("button", { name: "불러오기", exact: true }).click();
   await p.locator("dialog .xh").click();
   await p.waitForFunction(() => Crosshairs.store.list.length === 2);
   await p.locator(".xh").nth(1).waitFor();
-  await p.getByRole("switch", { name: "게임에 적용" }).click();
+  // 버튼 하나로 정하고 저장까지 된다
+  await p.locator(".xh").first().click(); await snap("cross-simple");
+  await p.getByRole("button", { name: "이 크로스헤어 쓰기" }).click();
+  await p.getByText("✓ 게임에서 쓰는 중").waitFor();
+  assert.deepEqual(await p.evaluate(() => [fake.store.enabled, fake.store.default === fake.store.list[0].id]), [true, true]);
+  await p.locator(".xh").nth(1).click();
+  assert.equal(await p.getByRole("button", { name: "이 크로스헤어 쓰기" }).count(), 1);
   await p.locator("#per-weapon summary").click();
   await p.getByLabel("스파이 칼").selectOption({ index: 2 });
   await snap("cross-pixels");
@@ -122,8 +128,9 @@ function fake(scene) {
   assert.deepEqual([store.enabled, store.default, Object.keys(store.weapons)], [true, store.list[0].id, ["tf_weapon_knife"]]);
   assert(store.list.every((c) => atob(c.rgba).length === 16384));
   // 게임 중: 저장하면 누를 키를 알려주고, 이미 쓰는 키는 경고한다
+  await p.locator("#live-keys summary").click();
   await p.getByText('"say hi"').waitFor();
-  await p.getByLabel("다음 크로스헤어로 넘기기").selectOption("F11");
+  await p.getByLabel("다음 것으로 넘기는 키").selectOption("F11");
   assert.equal(await p.getByText('"say hi"').count(), 0);
   await p.evaluate(() => { fake.live = true; });
   await p.locator("#edit-save").click();
