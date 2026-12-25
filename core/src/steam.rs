@@ -65,6 +65,19 @@ pub fn detect_in(steam: &Path) -> Option<PathBuf> {
     libraries.iter().find_map(|l| game_in(l))
 }
 
+/// 게임의 세로 해상도
+pub fn game_height() -> u32 {
+    #[cfg(windows)]
+    {
+        use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+        let key = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Source\\tf\\Settings");
+        if let Ok(h) = key.and_then(|k| k.get_value::<u32, _>("ScreenHeight")) {
+            return h;
+        }
+    }
+    1080
+}
+
 pub struct RealGame {
     root: PathBuf,
 }
@@ -155,8 +168,11 @@ impl Game for RealGame {
         // 크로스헤어 cfg는 실행 옵션으로 읽힌다. 사용자의 autoexec.cfg는 건드리지 않는다.
         let cfg = self.root.join("tf/custom").join(crosshair::PACK).join("cfg").join(format!("{}.cfg", crosshair::CFG));
         let steam = steam_roots().into_iter().map(|s| s.join("steam.exe")).find(|s| s.is_file());
-        if let Some(steam) = steam.filter(|_| cfg.is_file()) {
-            if quiet(&steam.to_string_lossy(), &["-applaunch", "440", "+exec", crosshair::CFG]).is_ok() {
+        let restore = self.root.join("tf/sandvich").join(crosshair::RESTORE);
+        let extra = if cfg.is_file() { Some(["+exec", crosshair::CFG]) } else { restore.is_file().then_some(["+crosshair", "1"]) };
+        if let Some((steam, extra)) = steam.zip(extra) {
+            if quiet(&steam.to_string_lossy(), &["-applaunch", "440", extra[0], extra[1]]).is_ok() {
+                let _ = std::fs::remove_file(restore);
                 return Ok(());
             }
         }

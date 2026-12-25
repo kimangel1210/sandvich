@@ -321,7 +321,7 @@ const Crosshairs = {
       el("div", { className: "line", style: "margin-top:8px" }, el("b", { textContent: "내 크로스헤어 쓰기" }), on),
       el("div", { className: "field" }, el("span", { textContent: "모든 무기" }), main), per,
       el("h2", { textContent: "게임 중에 바꾸기", style: "margin-top:26px" }),
-      el("p", { className: "dim small", textContent: "게임을 켜둔 채 저장하고, 게임에서 단축키를 누르면 바로 바뀝니다. 이때는 모든 무기에 같은 크로스헤어가 나옵니다." }),
+      el("p", { className: "dim small", textContent: "허드를 하나 적용하고 게임을 켜세요. 게임 중에 저장하고 단축키를 누르면 바로 바뀝니다. 이때는 모든 무기에 같은 크로스헤어가 나옵니다." }),
       key("apply", "방금 저장한 걸로 바꾸기"), key("next", "다음 크로스헤어로 넘기기"),
       el("p", { className: "dim small", style: "margin-top:14px", textContent: "SANDVICH의 플레이 버튼으로 켜야 색과 크기가 맞습니다. 허드에 들어 있던 크로스헤어는 겹치지 않게 끕니다." }));
     $("#cross-view").replaceChildren(mine, board, side);

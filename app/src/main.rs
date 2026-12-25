@@ -240,6 +240,10 @@ fn crosshairs_save(app: State<App>, store: crosshair::Store, focus: Option<Strin
     let mut saved = tune(&tf2);
     if !saved.applied {
         saved.live = crosshair::live(&tf2, focus.as_deref())?;
+        if saved.live && tf2.active_hud()?.is_none_or(|h| h.is_vpk) {
+            saved.live = false;
+            saved.warnings.push("게임 중에 바꾸려면 허드가 적용되어 있어야 합니다. 허드를 하나 적용하고 게임을 다시 켜주세요.".into());
+        }
     }
     Ok(saved)
 }

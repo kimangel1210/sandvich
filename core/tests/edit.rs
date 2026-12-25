@@ -53,6 +53,12 @@ fn 덧씌우고_다시_바꾸고_완전히_되돌린다() {
     assert!(health.contains("\"xpos\"\t\"c-220\"") && health.contains("#base \"hudplayerhealth_sandvich_original.res\""), "{health}");
     let layout = read(d.path(), "scripts/HudLayout.res");
     assert!(layout.contains("9999") && layout.contains("MyCrosshair") && !layout.contains("\"Dot\""));
+    // 게임이 쓰는 파일이 먼저, 기본값(안 보임)이 다음, 원본이 마지막
+    let bases: Vec<&str> = layout.lines().filter(|l| l.starts_with("#base")).collect();
+    assert_eq!(bases, ["#base \"../../../cfg/sandvich_hud.txt\"", "#base \"sandvich_crosshair.res\"", "#base \"hudlayout_sandvich_original.res\""]);
+    assert_eq!(fs::canonicalize(hud.join("scripts/../../../cfg")).ok(), None);
+    fs::create_dir_all(d.path().join("tf/cfg")).unwrap();
+    assert_eq!(fs::canonicalize(hud.join("scripts/../../../cfg")).unwrap(), fs::canonicalize(d.path().join("tf/cfg")).unwrap());
     let scheme = read(d.path(), "resource/clientscheme.res");
     assert!(scheme.contains("Bebas Neue") && scheme.contains("\"tall\"\t\"80\""), "{scheme}");
     assert!(hud.join("resource/sandvich/BebasNeue.ttf").is_file());
@@ -123,7 +129,9 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     let cfg = |n: &str| fs::read_to_string(pack.join(format!("cfg/{n}.cfg"))).unwrap();
     let main = cfg("sandvich_crosshair");
     assert!(main.contains("bind F8 \"exec sandvich_live\"") && main.contains("bind F9 \"sandvich_next\"") && main.contains("unbind F7") && !main.contains("F5"), "{main}");
-    assert!(cfg("sandvich_weapon").contains("cl_crosshair_scale 32"));
+    assert!(main.contains("cl_crosshair_scale 32"));
+    let hud = || fs::read_to_string(d.path().join("tf/cfg/sandvich_hud.txt")).unwrap();
+    assert_eq!(hud(), "");
     assert!(cfg("sandvich_live").contains("sandvich_x0"));
     assert_eq!(crosshair::taken(&t).keys().collect::<Vec<_>>(), ["F5"]);
     let arts = || -> Vec<std::path::PathBuf> { fs::read_dir(pack.join("materials/vgui/crosshairs")).unwrap().flatten().map(|e| e.path()).filter(|p| p.extension().unwrap() == "vtf").collect() };
@@ -139,12 +147,15 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     assert!(old.iter().all(|p| p.exists()) && arts().len() == 4, "{:?}", arts());
     let list = cfg("sandvich_list");
     // 이름이 가리키는 곳에 실제로 그림이 있어야 한다
-    for w in list.split_whitespace().filter(|w| w.starts_with("../")) {
-        let p = pack.join("materials/vgui").join(w.trim_start_matches("../").trim_end_matches(';'));
+    for w in list.split_whitespace().filter(|w| w.starts_with("replay/")) {
+        let p = pack.join("materials/vgui").join(w);
         assert!(p.with_extension("vmt").is_file() && p.with_extension("vtf").is_file(), "{}", p.display());
     }
     let new = arts().into_iter().filter(|p| !old.contains(p)).map(|p| p.file_stem().unwrap().to_string_lossy().into_owned()).find(|n| n.starts_with("sandvich_a_")).unwrap();
-    assert!(list.contains(&format!("alias sandvich_x0 \"cl_crosshair_scale 16; cl_crosshair_file ../replay/thumbnails/sandvich/{new}; alias sandvich_next sandvich_x1\"")), "{list}");
+    // 1080에서 32칸 그림: 칸은 15(=33픽셀), 그림 가운데가 화면 가운데
+    let want = format!("x{{SandvichCrosshair{{visible 1 image replay/thumbnails/sandvich/{new} wide 15 tall 15 xpos cs-0.4848 ypos cs-0.4848}}}}");
+    assert!(list.contains(&format!("alias sandvich_x0 \"sandvich_open; echo {want}; sandvich_show; alias sandvich_next sandvich_x1\"")), "{list}");
+    assert_eq!(hud(), want);
     assert!(list.contains("alias sandvich_next sandvich_weapon\"") && cfg("sandvich_live").contains("sandvich_x0"));
     s.keys.next = "F8".into();
     assert!(crosshair::save(&t, &s).is_err());
@@ -156,7 +167,7 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     s.enabled = false;
     crosshair::save(&t, &s).unwrap();
     crosshair::sync(&t).unwrap();
-    assert!(!pack.exists());
+    assert!(!pack.exists() && !d.path().join("tf/cfg/sandvich_hud.txt").exists() && t.data().join(crosshair::RESTORE).exists());
     s.list[0].id = "../x".into();
     assert!(crosshair::save(&t, &s).is_err());
 }

@@ -23,6 +23,11 @@ pub struct Changes {
     pub items: Vec<String>,
 }
 
+/// 앱 버전. 업데이트하면 게임 폴더에 만든 파일도 새로 만들어야 한다.
+pub fn version() -> String {
+    changelog().swap_remove(0).version
+}
+
 /// 앱에 들어 있는 패치 내역
 pub fn changelog() -> Vec<Changes> {
     serde_json::from_str(include_str!("../../changelog.json")).expect("changelog.json")
