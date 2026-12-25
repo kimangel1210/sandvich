@@ -1,0 +1,572 @@
+{
+ "key": "folder:twelvefdev-twelvefHUD-ba8aa09",
+ "hud": "twelvefdev-twelvefHUD-ba8aa09",
+ "elements": [
+  {
+   "id": "health",
+   "locked": null,
+   "pivot": [
+    306.66666,
+    402.0
+   ],
+   "parts": [
+    {
+     "name": "PlayerStatusHealthValue",
+     "kind": "text",
+     "x": [
+      0.5,
+      -155.0
+     ],
+     "y": 388.0,
+     "w": [
+      0.0,
+      70.0
+     ],
+     "h": 28.0,
+     "text": "%Health%",
+     "align": "center",
+     "font": "HudFontMediumBigBold",
+     "color": [
+      235,
+      226,
+      202,
+      255
+     ],
+     "image": null,
+     "main": true,
+     "fixed": false
+    },
+    {
+     "name": "PlayerStatusHealthValueShadow",
+     "kind": "text",
+     "x": [
+      0.5,
+      -154.0
+     ],
+     "y": 389.0,
+     "w": [
+      0.0,
+      70.0
+     ],
+     "h": 28.0,
+     "text": "%Health%",
+     "align": "center",
+     "font": "HudFontMediumBigBold",
+     "color": [
+      0,
+      0,
+      0,
+      100
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    },
+    {
+     "name": "HudMedIco",
+     "kind": "text",
+     "x": [
+      0.5,
+      -168.0
+     ],
+     "y": 394.0,
+     "w": [
+      0.0,
+      16.0
+     ],
+     "h": 16.0,
+     "text": "G",
+     "align": "west",
+     "font": "IconsChar_20",
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    },
+    {
+     "name": "HudMedIcoSS",
+     "kind": "text",
+     "x": [
+      0.5,
+      -167.0
+     ],
+     "y": 395.0,
+     "w": [
+      0.0,
+      16.0
+     ],
+     "h": 16.0,
+     "text": "G",
+     "align": "west",
+     "font": "IconsChar_20",
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    }
+   ],
+   "colors": {
+    "bonus": [
+     166,
+     217,
+     125,
+     255
+    ],
+    "low": [
+     220,
+     90,
+     90,
+     255
+    ],
+    "normal": [
+     235,
+     226,
+     202,
+     255
+    ]
+   }
+  },
+  {
+   "id": "ammo",
+   "locked": null,
+   "pivot": [
+    545.4166,
+    402.0
+   ],
+   "parts": [
+    {
+     "name": "AmmoInClip",
+     "kind": "text",
+     "x": [
+      0.5,
+      84.0
+     ],
+     "y": 382.0,
+     "w": [
+      0.0,
+      55.0
+     ],
+     "h": 40.0,
+     "text": "%Ammo%",
+     "align": "center",
+     "font": "HudFontMediumBigBold",
+     "color": [
+      235,
+      226,
+      202,
+      255
+     ],
+     "image": null,
+     "main": true,
+     "fixed": false
+    },
+    {
+     "name": "AmmoInClipShadow",
+     "kind": "text",
+     "x": [
+      0.5,
+      85.0
+     ],
+     "y": 383.0,
+     "w": [
+      0.0,
+      55.0
+     ],
+     "h": 40.0,
+     "text": "%Ammo%",
+     "align": "center",
+     "font": "HudFontMediumBigBold",
+     "color": [
+      0,
+      0,
+      0,
+      150
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    },
+    {
+     "name": "HudWeaponAmmoIconSS",
+     "kind": "text",
+     "x": [
+      0.5,
+      153.0
+     ],
+     "y": 395.0,
+     "w": [
+      0.0,
+      16.0
+     ],
+     "h": 16.0,
+     "text": "T",
+     "align": "west",
+     "font": "IconsChar_20",
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    },
+    {
+     "name": "AmmoInReserve",
+     "kind": "text",
+     "x": [
+      0.5,
+      118.0
+     ],
+     "y": 393.0,
+     "w": [
+      0.0,
+      40.0
+     ],
+     "h": 27.0,
+     "text": "%AmmoInReserve%",
+     "align": "center",
+     "font": "HudFontSmall",
+     "color": [
+      235,
+      226,
+      202,
+      255
+     ],
+     "image": null,
+     "main": true,
+     "fixed": false
+    },
+    {
+     "name": "AmmoInReserveShadow",
+     "kind": "text",
+     "x": [
+      0.5,
+      119.0
+     ],
+     "y": 394.0,
+     "w": [
+      0.0,
+      40.0
+     ],
+     "h": 27.0,
+     "text": "%AmmoInReserve%",
+     "align": "center",
+     "font": "HudFontSmall",
+     "color": [
+      0,
+      0,
+      0,
+      150
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    },
+    {
+     "name": "HudWeaponAmmoIcon",
+     "kind": "text",
+     "x": [
+      0.5,
+      152.0
+     ],
+     "y": 394.0,
+     "w": [
+      0.0,
+      16.0
+     ],
+     "h": 16.0,
+     "text": "T",
+     "align": "west",
+     "font": "IconsChar_20",
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    }
+   ],
+   "colors": {
+    "low": [
+     220,
+     90,
+     90,
+     255
+    ],
+    "normal": [
+     235,
+     226,
+     202,
+     255
+    ]
+   }
+  },
+  {
+   "id": "uber",
+   "locked": "이 허드에서는 이 요소의 구조를 이해하지 못했습니다.",
+   "pivot": [
+    0.0,
+    0.0
+   ],
+   "parts": [],
+   "colors": {}
+  },
+  {
+   "id": "damage",
+   "locked": null,
+   "pivot": [
+    584.1666,
+    374.0
+   ],
+   "parts": [
+    {
+     "name": "DamageAccountValue",
+     "kind": "text",
+     "x": [
+      0.5,
+      111.0
+     ],
+     "y": 361.0,
+     "w": [
+      0.0,
+      60.0
+     ],
+     "h": 26.0,
+     "text": "%metal%",
+     "align": "east",
+     "font": "HudFontMediumSmallBold",
+     "color": [
+      255,
+      255,
+      70,
+      255
+     ],
+     "image": null,
+     "main": true,
+     "fixed": false
+    },
+    {
+     "name": "DamageAccountValueSS",
+     "kind": "text",
+     "x": [
+      0.5,
+      112.0
+     ],
+     "y": 362.0,
+     "w": [
+      0.0,
+      60.0
+     ],
+     "h": 26.0,
+     "text": "%metal%",
+     "align": "east",
+     "font": "HudFontMediumSmallBold",
+     "color": [
+      0,
+      0,
+      0,
+      150
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    }
+   ],
+   "colors": {
+    "normal": [
+     255,
+     255,
+     70,
+     255
+    ]
+   }
+  },
+  {
+   "id": "killfeed",
+   "locked": null,
+   "pivot": [
+    841.3333,
+    42.0
+   ],
+   "parts": [
+    {
+     "name": "row0",
+     "kind": "kill",
+     "x": [
+      1.0,
+      -182.0
+     ],
+     "y": 42.0,
+     "w": [
+      0.0,
+      170.0
+     ],
+     "h": 15.0,
+     "text": "",
+     "align": "east",
+     "font": "HudFontSmallest",
+     "color": [
+      40,
+      40,
+      40,
+      200
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    },
+    {
+     "name": "row1",
+     "kind": "kill",
+     "x": [
+      1.0,
+      -182.0
+     ],
+     "y": 61.0,
+     "w": [
+      0.0,
+      170.0
+     ],
+     "h": 15.0,
+     "text": "",
+     "align": "east",
+     "font": "HudFontSmallest",
+     "color": [
+      40,
+      40,
+      40,
+      200
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    },
+    {
+     "name": "row2",
+     "kind": "kill",
+     "x": [
+      1.0,
+      -182.0
+     ],
+     "y": 80.0,
+     "w": [
+      0.0,
+      170.0
+     ],
+     "h": 15.0,
+     "text": "",
+     "align": "east",
+     "font": "HudFontSmallest",
+     "color": [
+      40,
+      40,
+      40,
+      200
+     ],
+     "image": null,
+     "main": false,
+     "fixed": false
+    }
+   ],
+   "colors": {}
+  }
+ ],
+ "fonts": {
+  "HudFontMediumBigBold": {
+   "family": "TF2 Build",
+   "tall": 30.0,
+   "em": 0.9490269,
+   "weight": 500,
+   "file": null
+  },
+  "HudFontMediumSmallBold": {
+   "family": "TF2 Build",
+   "tall": 18.0,
+   "em": 0.9490269,
+   "weight": 500,
+   "file": null
+  },
+  "HudFontSmall": {
+   "family": "TF2 Secondary",
+   "tall": 14.0,
+   "em": 0.85,
+   "weight": 500,
+   "file": null
+  },
+  "IconsChar_20": {
+   "family": "TF2 Character Icons",
+   "tall": 20.0,
+   "em": 0.9411765,
+   "weight": 600,
+   "file": null
+  },
+  "HudFontSmallest": {
+   "family": "TF2 Secondary",
+   "tall": 11.0,
+   "em": 0.85,
+   "weight": 500,
+   "file": null
+  }
+ },
+ "choices": [
+  {
+   "family": "TF2Crosshairs",
+   "em": 0.9411765,
+   "source": "hud",
+   "file": null
+  },
+  {
+   "family": "TF2",
+   "em": 0.9514748,
+   "source": "hud",
+   "file": null
+  },
+  {
+   "family": "Bebas Neue",
+   "em": 0.7692308,
+   "source": "bundled",
+   "file": null
+  },
+  {
+   "family": "Black Ops One",
+   "em": 0.70112973,
+   "source": "bundled",
+   "file": null
+  },
+  {
+   "family": "Russo One",
+   "em": 0.8298755,
+   "source": "bundled",
+   "file": null
+  },
+  {
+   "family": "Oswald",
+   "em": 0.5875441,
+   "source": "bundled",
+   "file": null
+  },
+  {
+   "family": "Rubik ExtraBold",
+   "em": 0.6527415,
+   "source": "bundled",
+   "file": null
+  }
+ ],
+ "files": {},
+ "tweaks": {}
+}

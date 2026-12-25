@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>SANDVICH</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header data-tauri-drag-region>
+  <div class="brand" data-tauri-drag-region><img src="logo.svg" alt="" draggable="false" data-tauri-drag-region>SANDVICH</div>
+  <nav data-tauri-drag-region role="tablist" aria-label="화면">
+    <button role="tab" data-tab="huds" aria-selected="true"><span>허드</span></button>
+    <button role="tab" data-tab="edit" aria-selected="false"><span>편집</span></button>
+    <button role="tab" data-tab="custom" aria-selected="false"><span>내 custom</span></button>
+    <button role="tab" data-tab="settings" aria-selected="false"><span>설정</span></button>
+  </nav>
+  <button class="site" data-url="https://tf2huds.dev"><span>tf2huds.dev</span></button>
+  <div class="window">
+    <button id="win-min" aria-label="최소화"><svg viewBox="0 0 10 10"><path d="M0 5.500h10"/></svg></button>
+    <button id="win-max" aria-label="최대화"><svg viewBox="0 0 10 10"><path class="full" d="M.5.5h9v9h-9z"/><path class="restore" d="M.5 2.500h7v7h-7zM2.500 2.500v-2h7v7h-2"/></svg></button>
+    <button id="win-close" aria-label="닫기"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <section id="huds">
+    <div class="browse">
+      <div class="tools">
+        <h1>허드 고르기</h1>
+        <span id="count" class="dim"></span>
+        <input id="search" type="search" placeholder="허드나 제작자 찾기" aria-label="허드나 제작자 찾기">
+        <button id="refresh" class="quiet">목록 새로고침</button>
+      </div>
+      <p id="stale" class="notice" hidden>사이트에 연결하지 못해 저장해 둔 목록을 보여주고 있습니다.</p>
+      <div id="grid"></div>
+    </div>
+    <aside id="detail" aria-live="polite"></aside>
+  </section>
+
+  <section id="edit" hidden>
+    <div class="editbar">
+      <div class="seg" id="edit-mode"><button data-v="layout">배치</button><button data-v="cross">크로스헤어</button></div>
+      <div class="layout-only seg" id="edit-class"><button data-v="soldier">솔저</button><button data-v="medic">메딕</button></div>
+      <div class="layout-only seg" id="edit-state"><button data-v="normal">평소</button><button data-v="bonus">오버힐</button><button data-v="low">위험</button></div>
+      <div class="layout-only seg" id="edit-ratio"><button data-v="1.7778">16:9</button><button data-v="1.6">16:10</button><button data-v="1.3333">4:3</button></div>
+      <div class="push buttons"><button id="undo" class="quiet" title="Ctrl+Z">실행 취소</button><button id="edit-save" class="primary">저장</button></div>
+    </div>
+    <div id="layout-view"><div id="stage-wrap"><div id="stage"></div></div><aside id="props"></aside></div>
+    <div id="cross-view" hidden></div>
+  </section>
+
+  <section id="custom" hidden>
+    <div class="tools">
+      <h1>내 custom</h1>
+      <span class="dim">끄면 보관되고 수정한 내용도 남습니다</span>
+      <button id="open-custom" class="quiet push">탐색기로 열기</button>
+    </div>
+    <div id="items"></div>
+  </section>
+
+  <section id="settings" hidden>
+    <h1>설정</h1>
+    <div class="row">
+      <div><b>Team Fortress 2 폴더</b><p id="path" class="dim"></p></div>
+      <div class="buttons"><button id="detect" class="quiet">자동으로 찾기</button><button id="pick" class="quiet">폴더 선택</button></div>
+    </div>
+    <div class="row">
+      <div><b id="perm-label">Team Fortress 2 폴더 관리 허용</b><p class="dim">허드를 적용하고 tf/custom의 항목을 켜고 끄고 지울 수 있게 합니다. 꺼져 있으면 구경과 게임 실행만 됩니다.</p></div>
+      <button id="perm" class="switch" role="switch" aria-labelledby="perm-label"></button>
+    </div>
+    <p class="dim small">허드 정보와 파일은 tf2huds.dev에서 가져옵니다. SANDVICH는 Valve나 tf2huds.dev가 만든 앱이 아닙니다.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="ver"><b id="version"></b><span id="active" class="dim"></span></div>
+  <div class="status" role="status"><b id="status"></b><span id="substatus" class="dim"></span><div id="bar" hidden><i></i></div></div>
+  <div class="play">
+    <button id="download"><span>다운로드</span></button>
+    <button id="play"><span><i class="tri"></i>플레이</span></button>
+    <button id="more" aria-label="다른 실행 방법" aria-haspopup="menu" aria-expanded="false"><span>⌃</span></button>
+    <div id="menu" role="menu" hidden>
+      <button role="menuitem" data-act="apply">적용만 하기</button>
+      <button role="menuitem" data-act="current">지금 상태로 플레이</button>
+      <button role="menuitem" data-act="default">기본 허드로 플레이</button>
+    </div>
+  </div>
+</footer>
+
+<div id="rainbow" aria-hidden="true"></div>
+<div id="shade" data-tauri-drag-region hidden></div>
+<dialog id="dialog" aria-modal="true"><h2></h2><p></p><div class="choices"></div><div class="buttons"></div></dialog>
+<script src="app.js"></script>
+<script src="editor.js"></script>
+<script src="crosshair.js"></script>
+</body>
+</html>

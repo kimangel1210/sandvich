@@ -1,0 +1,16 @@
+{
+  "productName": "SANDVICH",
+  "version": "1.0.0",
+  "identifier": "dev.sandvich.launcher",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "title": "SANDVICH", "width": 1240, "height": 800, "minWidth": 940, "minHeight": 600, "decorations": false, "shadow": true, "theme": "Dark", "backgroundColor": "#0c0612" }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: https://static.tf2huds.dev; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }
+}
