@@ -110,7 +110,7 @@ async function loadDetail(id, again = false) {
 }
 /** 받아둔 허드에 새 버전이 있는지 하나씩 확인한다. */
 async function checkUpdates() {
-  for (const id of new Set(S.items.map((i) => i.marker?.hud_id).filter(Boolean))) await loadDetail(id);
+  for (const id of new Set(S.items.map((i) => i.marker?.hud_id).filter((id) => id && !id.startsWith("sandvich:")))) await loadDetail(id);
 }
 
 /* ---------- 플레이 ---------- */
@@ -416,7 +416,8 @@ window.addEventListener("input", (e) => {
   checkApp(false);
   await loadSettings();
   await loadItems();
-  S.selected = activeHud()?.marker?.hud_id ?? null;
+  const using = activeHud()?.marker?.hud_id;
+  S.selected = using && !using.startsWith("sandvich:") ? using : null;
   render();
   await loadCatalog(false);
   if (S.selected) loadDetail(S.selected);

@@ -6,7 +6,7 @@
 use crate::{
     assets::{self, Folder, GameFiles},
     crosshair,
-    custom::{Item, Tf2},
+    custom::{Item, Marker, Tf2},
     kv::{self, Block},
     Error, Result,
 };
@@ -130,6 +130,9 @@ struct Journal {
 struct JournalFile {
     path: String,
     original: Option<String>,
+    /// 허드에 없어서 게임 기본 파일을 베껴 온 것. 되돌릴 때 함께 지운다.
+    #[serde(default)]
+    borrowed: bool,
 }
 
 struct Spec {
@@ -139,10 +142,17 @@ struct Spec {
     inner: Option<&'static str>,
     tokens: &'static [&'static str],
 }
+/// 우버 글자는 허드마다 이름이 조금씩 다르다. (#TF_Ubercharge, #TF_UberchargeMinHUD 등)
+const UBER: &str = "#tf_ubercharge";
+impl Spec {
+    fn is_main(&self, text: &str) -> bool {
+        self.tokens.iter().any(|t| if *t == UBER { text.starts_with(UBER) } else { *t == text })
+    }
+}
 const SPECS: [Spec; 4] = [
     Spec { id: "health", layout: "HudPlayerStatus", file: "resource/ui/hudplayerhealth.res", inner: Some("HudPlayerHealth"), tokens: &["%health%"] },
     Spec { id: "ammo", layout: "HudWeaponAmmo", file: "resource/ui/hudammoweapons.res", inner: None, tokens: &["%ammo%", "%ammoinreserve%"] },
-    Spec { id: "uber", layout: "HudMedicCharge", file: "resource/ui/hudmediccharge.res", inner: None, tokens: &["%charge%", "#tf_uberchargeminhud"] },
+    Spec { id: "uber", layout: "HudMedicCharge", file: "resource/ui/hudmediccharge.res", inner: None, tokens: &["%charge%", UBER] },
     Spec { id: "damage", layout: "CDamageAccountPanel", file: "resource/ui/huddamageaccount.res", inner: None, tokens: &["%metal%"] },
 ];
 
@@ -403,6 +413,28 @@ fn active(tf2: &Tf2) -> Result<Item> {
     }
     Ok(hud)
 }
+/// TF2 기본 허드를 고칠 때 쓰는 허드. 빈 폴더라서 고친 것 말고는 모두 게임 기본 파일이 쓰인다.
+pub const DEFAULT_HUD: &str = "sandvich:default";
+const DEFAULT_DIR: &str = "sandvich_default_hud";
+
+/// 기본 허드를 편집할 수 있게 준비한다. 전에 만든 것이 보관되어 있으면 다시 켠다.
+pub fn start_default(tf2: &Tf2) -> Result<()> {
+    if tf2.active_hud()?.is_some() {
+        return Err(Error::new("conflict", "이미 적용된 허드가 있습니다. 기본 허드를 고치려면 먼저 '내 custom'에서 허드를 끄세요."));
+    }
+    if let Some(old) = tf2.installed(DEFAULT_HUD)? {
+        return tf2.enable(&old);
+    }
+    let new = tf2.staging().join(DEFAULT_DIR);
+    if new.exists() {
+        fs::remove_dir_all(&new)?;
+    }
+    fs::create_dir_all(&new)?;
+    fs::write(new.join("info.vdf"), format!("\"{DEFAULT_DIR}\"\r\n{{\r\n\t\"name\" \"SANDVICH default HUD\"\r\n\t\"ui_version\" \"3\"\r\n}}\r\n"))?;
+    let marker = Marker { hud_id: DEFAULT_HUD.into(), hud_name: "TF2 기본 허드".into(), download_id: String::new(), installed_at: crate::custom::now() };
+    tf2.install(&new, DEFAULT_DIR, &marker)
+}
+
 fn key(hud: &Item) -> String {
     hud.marker.as_ref().map_or_else(|| format!("folder:{}", hud.name), |m| m.hud_id.clone())
 }
@@ -487,11 +519,11 @@ pub fn scene(tf2: &Tf2, game: &GameFiles) -> Result<Scene> {
                     part.text = label.into();
                     let low = part.text.to_lowercase();
                     let known = low.starts_with('%') && low.ends_with('%');
-                    if (low.starts_with('#') && !spec.tokens.contains(&&*low)) || (known && low.len() > 1 && !["%health%", "%ammo%", "%ammoinreserve%", "%charge%", "%metal%"].contains(&&*low)) {
+                    if (low.starts_with('#') && !spec.is_main(&low)) || (known && low.len() > 1 && !["%health%", "%ammo%", "%ammoinreserve%", "%charge%", "%metal%"].contains(&&*low)) {
                         continue;
                     }
                     part.color = b.text("fgcolor").and_then(|c| color(&l.scheme, c)).unwrap_or(white);
-                    part.main = spec.tokens.contains(&&*low) && !is_shadow(c.name);
+                    part.main = spec.is_main(&low) && !is_shadow(c.name);
                     part.font = b.text("font").map(String::from);
                     part.font.iter().for_each(|f| use_font(&mut fonts, f));
                 } else if class.contains("progressbar") {
@@ -833,6 +865,15 @@ fn plan(r: &Reader, tweaks: &Tweaks, hide_crosshairs: bool, scene: &Scene) -> Re
             }
         }
     }
+    // cl_hud_minmode를 켜면 `이름_minmode` 값이 대신 쓰인다. 고친 값은 거기서도 같게 한다.
+    for (file, over) in &mut p.over {
+        let Some(original) = r.kv(file) else { continue };
+        for (name, v) in &mut over.0 {
+            let (kv::Value::Block(o), Some(b)) = (v, original.root.block(name)) else { continue };
+            let more: Vec<_> = o.0.iter().filter_map(|(k, v)| Some((format!("{k}_minmode"), v.clone())).filter(|(m, _)| b.text(m).is_some())).collect();
+            o.0.extend(more);
+        }
+    }
     Ok(p)
 }
 
@@ -841,6 +882,13 @@ fn revert(dir: &std::path::Path) -> Result<()> {
     for f in &j.files {
         let path = dir.join(&f.path);
         match &f.original {
+            Some(o) if f.borrowed => {
+                for p in [dir.join(o), path] {
+                    if p.exists() {
+                        fs::remove_file(p)?;
+                    }
+                }
+            }
             Some(o) => {
                 let o = dir.join(o);
                 // 중간에 끊겼다면 원본이 아직 제자리에 있을 수 있다.
@@ -875,6 +923,8 @@ pub fn sync(tf2: &Tf2, hide_crosshairs: bool) -> Result<Vec<String>> {
     let tweaks = all_tweaks(tf2).remove(&key(&hud)).unwrap_or_default();
     let nothing = tweaks.is_empty() && !hide_crosshairs;
     let mut h = std::hash::DefaultHasher::new();
+    // 게임이 업데이트되면 바탕이 된 기본 파일도 바뀌었을 수 있다.
+    fs::metadata(tf2.root().join("tf/tf2_misc_dir.vpk")).and_then(|m| m.modified()).ok().hash(&mut h);
     (crate::update::version(), hide_crosshairs, serde_json::to_string(&tweaks).unwrap_or_default()).hash(&mut h);
     let hash = h.finish() >> 11; // JSON 숫자로 안전한 범위
     let now = journal(&dir);
@@ -941,7 +991,7 @@ pub fn sync(tf2: &Tf2, hide_crosshairs: bool) -> Result<Vec<String>> {
             .iter()
             .map(|(f, _, o)| {
                 let path = actual(f);
-                JournalFile { original: o.is_some().then(|| with_suffix(&path)), path }
+                JournalFile { original: o.is_some().then(|| with_suffix(&path)), borrowed: !dir.join(&path).exists(), path }
             })
             .collect(),
     };

@@ -185,3 +185,55 @@ fn 무기별_크로스헤어를_만들고_찾고_지운다() {
     s.list[0].id = "../x".into();
     assert!(crosshair::save(&t, &s).is_err());
 }
+
+/// 게임 VPK 안의 기본 허드와 비슷한 파일
+fn default_hud() -> Vec<(&'static str, &'static str, &'static str, &'static [u8])> {
+    vec![
+        ("res", "scripts", "hudlayout", b"\"Resource/HudLayout.res\"{ HudPlayerStatus { fieldName HudPlayerStatus visible 1 enabled 1 xpos 0 ypos 0 wide f0 tall 480 } HudWeaponAmmo { visible 1 xpos r95 xpos_minmode r85 ypos r55 ypos_minmode r36 wide 94 tall 45 } HudMedicCharge { visible 1 xpos r265 ypos r55 wide 160 tall 50 } HudDeathNotice { visible 1 xpos r640 ypos 16 wide 628 tall 468 LineHeight 16 IconScale 0.35 TextFont Default } CDamageAccountPanel { visible 1 xpos 0 ypos 0 wide f0 tall 480 } }"),
+        ("res", "resource/ui", "hudplayerhealth", b"\"Resource/UI/HudPlayerHealth.res\"{ HudPlayerHealth { ControlName EditablePanel fieldName HudPlayerHealth xpos 0 ypos r120 wide 250 tall 120 visible 1 } PlayerStatusHealthImage { ControlName ImagePanel xpos 75 ypos 35 wide 51 tall 51 zpos 4 visible 1 } PlayerStatusHealthValue { ControlName CExLabel xpos 76 ypos 52 zpos 5 wide 50 tall 18 visible 1 labelText %Health% textAlignment center font HudClassHealth fgcolor TanDark } }"),
+        ("res", "resource/ui", "hudammoweapons", b"R{ AmmoInClip { ControlName CExLabel font HudFontGiantBold fgcolor TanLight xpos 4 ypos 0 zpos 5 wide 55 tall 40 visible 0 labelText %Ammo% textAlignment south-east } }"),
+        ("res", "resource/ui", "hudmediccharge", b"R{ ChargeLabel { ControlName CExLabel font HudFontSmallest xpos 25 ypos 12 zpos 2 wide 100 tall 15 visible 1 labelText #TF_Ubercharge textAlignment left fgcolor TanLight } ChargeMeter { ControlName ContinuousProgressBar xpos 25 ypos 23 wide 90 tall 12 visible 1 } }"),
+        ("res", "resource/ui", "huddamageaccount", b"R{ DamageAccountValue { ControlName CExLabel xpos c-119 ypos 312 wide 100 tall 26 visible 1 labelText %metal% font HudFontMedium fgcolor TanLight } }"),
+        ("res", "resource", "clientscheme", b"Scheme{ Colors{ TanDark \"117 107 94 255\" TanLight \"235 226 202 255\" } Fonts{ HudClassHealth{ 1{ name \"TF2 Build\" tall 18 } } HudFontGiantBold{ 1{ name \"TF2 Build\" tall 44 } } HudFontSmallest{ 1{ name TF2 tall 11 } } HudFontMedium{ 1{ name \"TF2 Build\" tall 24 } } Default{ 1{ name Verdana tall 12 } } } }"),
+    ]
+}
+
+#[test]
+fn tf2_기본_허드를_편집하고_순정으로_돌아간다() {
+    let d = tempfile::tempdir().unwrap();
+    put(d.path(), &[("tf/gameinfo.txt", "")]);
+    let pak = d.path().join("tf/tf2_misc_dir.vpk");
+    fs::write(&pak, vpk(&default_hud())).unwrap();
+    let before = fs::read(&pak).unwrap();
+    let t = Tf2::open(d.path()).unwrap();
+    assert_eq!(scene(&t, &GameFiles::open(&t)).err().unwrap().code, "no_hud");
+    start_default(&t).unwrap();
+    let hud = d.path().join("tf/custom/sandvich_default_hud");
+    let files = |out: &mut BTreeMap<String, Vec<u8>>| tree(&hud, out);
+    let (mut a, mut b) = (BTreeMap::new(), BTreeMap::new());
+    files(&mut a);
+    let s = scene(&t, &GameFiles::open(&t)).unwrap();
+    assert_eq!((s.hud.as_str(), s.key.as_str()), ("TF2 기본 허드", DEFAULT_HUD));
+    assert!(s.elements.iter().all(|e| e.locked.is_none()), "{:?}", s.elements.iter().filter(|e| e.locked.is_some()).map(|e| e.id).collect::<Vec<_>>());
+    let all: Tweaks = s.elements.iter().map(|e| (e.id.to_string(), Tweak { dx: 20., dy: -30., ..Default::default() })).collect();
+    save(&t, &s.key, all).unwrap();
+    assert!(sync(&t, false).unwrap().is_empty());
+    let read = |p: &str| fs::read_to_string(hud.join(p)).unwrap();
+    let health = read("resource/ui/hudplayerhealth.res");
+    assert!(health.contains("\"xpos\"\t\"20\"") && health.contains("\"ypos\"\t\"330\""), "{health}");
+    assert!(read("resource/ui/hudplayerhealth_sandvich_original.res").contains("HudClassHealth"));
+    // minmode에서도 고친 자리에 나온다
+    let layout = read("scripts/hudlayout.res");
+    assert!(layout.contains("\"xpos\"\t\"r75\"") && layout.contains("\"xpos_minmode\"\t\"r75\""), "{layout}");
+    save(&t, &s.key, Tweaks::new()).unwrap();
+    sync(&t, false).unwrap();
+    files(&mut b);
+    assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>());
+    // 끄면 순정, 다시 시작하면 새로 만들지 않고 이어서 쓴다
+    t.disable_all_huds().unwrap();
+    assert!(t.active_hud().unwrap().is_none() && !hud.exists());
+    start_default(&t).unwrap();
+    assert_eq!(t.list().unwrap().len(), 1);
+    assert_eq!(start_default(&t).unwrap_err().code, "conflict");
+    assert_eq!(fs::read(&pak).unwrap(), before);
+}

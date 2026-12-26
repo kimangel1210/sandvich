@@ -217,6 +217,12 @@ fn edit_scene(app: State<App>) -> Result<edit::Scene> {
 }
 
 #[tauri::command(async)]
+fn edit_default(app: State<App>) -> Result<()> {
+    let (tf2, _busy) = app.managed()?;
+    edit::start_default(&tf2)
+}
+
+#[tauri::command(async)]
 fn edit_save(app: State<App>, key: String, tweaks: edit::Tweaks) -> Result<Saved> {
     let (tf2, _busy) = app.managed()?;
     edit::save(&tf2, &key, tweaks)?;
@@ -354,7 +360,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             get_state, set_permission, detect_path, pick_path, catalog, hud_detail, custom_list, item_toggle,
-            item_delete, play, download, edit_scene, edit_save, system_fonts,
+            item_delete, play, download, edit_scene, edit_default, edit_save, system_fonts,
             crosshairs, crosshairs_save, crosshairs_find, keys_taken, changelog, update_check, update_install, open_custom, open_url, restart_as_admin
         ])
         .run(tauri::generate_context!())

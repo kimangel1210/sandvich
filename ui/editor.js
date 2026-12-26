@@ -24,7 +24,12 @@ const Editor = {
     if (!S.settings.tf2_path) return this.message("설정에서 Team Fortress 2 폴더를 먼저 정해주세요.");
     if (!this.scene) this.message("허드를 읽는 중…");
     let scene;
-    try { scene = await invoke("edit_scene"); } catch (e) { this.scene = null; return this.message(e.message); }
+    try { scene = await invoke("edit_scene"); } catch (e) {
+      this.scene = null;
+      if (e.code !== "no_hud") return this.message(e.message);
+      return this.message("지금은 TF2 기본 허드를 쓰고 있습니다. 기본 허드를 바탕으로 고치거나, 허드 탭에서 다른 허드를 적용하세요.",
+        el("button", { className: "primary wide", textContent: "기본 허드 편집하기", onclick: () => this.startDefault() }));
+    }
     // 저장하지 않은 수정은 같은 허드일 때만 이어 간다.
     if (this.scene?.key !== scene.key || !this.dirty()) {
       this.tweaks = scene.tweaks; this.saved = JSON.stringify(scene.tweaks); this.undo = []; this.sel = null;
@@ -35,10 +40,16 @@ const Editor = {
     this.render();
     this.system ??= invoke("system_fonts").then((f) => { this.system = f; this.renderProps(); }).catch(() => []);
   },
-  message(text) {
+  async startDefault() {
+    if (S.busy || (!S.settings.folder_permission && !(await askPermission()))) return;
+    await run(() => invoke("edit_default"));
+    await loadItems(); render();
+    this.open();
+  },
+  message(text, button) {
     $("#stage").removeAttribute("style");
     $("#stage").replaceChildren();
-    $("#props").replaceChildren(el("p", { className: "empty", textContent: text }));
+    $("#props").replaceChildren(...[el("p", { className: "empty", textContent: text }), button].filter(Boolean));
     $("#undo").disabled = $("#edit-save").disabled = true;
   },
   async loadFonts() {
@@ -77,6 +88,7 @@ const Editor = {
   shown(e) { return !e.locked && e.id !== (this.cls === "medic" ? "ammo" : "uber"); },
 
   value(token) {
+    if (/^#tf_ubercharge(?!minhud)/i.test(token)) return "우버차지: 75%";
     const medic = this.cls === "medic", low = this.state === "low";
     const v = { "%health%": medic ? [150, 225, 30] : [200, 300, 45], "%ammo%": medic ? [40, 40, 3] : [4, 4, 1], "%ammoinreserve%": medic ? [150, 150, 6] : [20, 20, 2],
       "%charge%": ["75%", "75%", "75%"], "#tf_uberchargeminhud": ["75%", "75%", "75%"], "%metal%": ["-90", "-90", "-90"] }[token.toLowerCase()];

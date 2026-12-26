@@ -6,7 +6,7 @@ function fake(scene) {
   const px = btoa(String.fromCharCode(...Array.from({ length: 64 * 64 * 4 }, (_, i) => ((i >> 2) % 64 > 28 && (i >> 2) % 64 < 35 ? 255 : 0)))), st = (window.fake = { calls: [], store: { list: [], enabled: false, default: null, weapons: {} }, applied: true });
   const cmd = {
     get_state: () => ({ version: "1.0.0", tf2_path: "C:\\TF2", folder_permission: true }), catalog: () => ({ huds: [], stale: false }), custom_list: () => [],
-    edit_scene: () => structuredClone(scene), system_fonts: () => [["Arial", 0.87], ["Impact", 0.82]], crosshairs: () => structuredClone(st.store),
+    edit_scene: () => { if (!st.hud) throw { code: "no_hud", message: "" }; return structuredClone(scene); }, edit_default: () => { st.hud = true; }, system_fonts: () => [["Arial", 0.87], ["Impact", 0.82]], crosshairs: () => structuredClone(st.store),
     edit_save: ({ tweaks }) => { scene.tweaks = tweaks; return { applied: st.applied, warnings: [] }; },
     crosshairs_save: ({ store }) => { st.store = store; return { applied: st.applied, live: !!st.live, warnings: [] }; }, keys_taken: () => ({ F9: "say hi" }), changelog: () => [],
     crosshairs_find: () => { const c = document.createElement("canvas"); c.width = c.height = 64; c.getContext("2d").putImageData(new ImageData(Uint8ClampedArray.from(atob(px), (x) => x.charCodeAt(0)), 64, 64), 0, 0); return [{ name: "crosshair5", source: "cfg/scout.cfg", image: c.toDataURL() }]; },
@@ -22,6 +22,9 @@ function fake(scene) {
   const last = (c) => p.evaluate((c) => fake.calls.filter((x) => x[0] === c).at(-1)?.[1], c);
   await p.getByRole("tab", { name: "편집" }).click();
   const hit = (id) => p.locator(`.hit[data-id=${id}]`);
+  // 적용한 허드가 없으면 기본 허드로 시작할 수 있다
+  await snap("edit-default");
+  await p.getByRole("button", { name: "기본 허드 편집하기" }).click();
   await hit("health").waitFor();
   await p.locator("#edit-ratio button", { hasText: "16:9" }).click();
   await snap("edit-list");
